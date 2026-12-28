@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">IlmMaktab</string>
+    <string name="title_activity_main">IlmMaktab</string>
+    <string name="package_name">app.ilmmaktab</string>
+    <string name="custom_url_scheme">app.ilmmaktab</string>
+</resources>

@@ -1,0 +1,130 @@
+import React, { useEffect, useState } from "react";
+import { ArrowLeft, CalendarPlus, ChevronRight, Copy, Pencil, Send, Trash2, Video } from "lucide-react";
+import { calendar, cleanClass, joinLink, nextLessons, readInvite, readShared, shareText } from "./classes.js";
+import { allowOnTime, openMeeting, setReminders, shareFile, shareWords } from "./phone.js";
+import { Board, GrownUp } from "./ui.jsx";
+
+const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], week = [1, 2, 3, 4, 5, 6, 0];
+const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const when = (at) => new Date(at).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const spaced = (id) => id.replace(/^(\d{3})(\d{3,4})(\d+)$/, "$1 $2 $3");
+const blank = () => ({ id: crypto.randomUUID(), name: "", teacher: "", link: "", meetingId: "", passcode: "", days: [], date: "", time: "17:00", minutes: 30, zone: here });
+
+function Edit({ item, onSave, onClose }) {
+  const [form, set] = useState(item), [invite, setInvite] = useState(""), [weekly, setWeekly] = useState(!item.date), [error, setError] = useState("");
+  const field = (key) => ({ value: form[key], onChange: (event) => set({ ...form, [key]: event.target.value }) });
+  function paste(text) {
+    setInvite(text);
+    const found = readInvite(text);
+    // A new invite replaces the whole old meeting, so an old passcode is never left behind.
+    if (found.link || found.meetingId) set({ ...form, ...found });
+  }
+  function submit(event) {
+    event.preventDefault();
+    const ready = cleanClass({ ...form, minutes: Number(form.minutes), meetingId: form.meetingId.replace(/\D/g, ""), days: weekly ? form.days : [], date: weekly ? "" : form.date });
+    if (ready) return onSave(ready);
+    setError(!form.name.trim() ? "Give the class a name." : weekly && !form.days.length ? "Choose at least one day." : !weekly && !form.date ? "Choose the date." : "Paste the Zoom or Google Meet invite, or type the meeting ID.");
+  }
+  return (
+    <form className="form" onSubmit={submit}>
+      <button type="button" className="back" onClick={onClose}><ArrowLeft size={18} /> Cancel</button>
+      <h1>{item.name ? "Change class" : "New class"}</h1>
+      <label>Class name<input {...field("name")} maxLength="60" placeholder="Qaida, Monday group" /></label>
+      <label>Teacher (optional)<input {...field("teacher")} maxLength="60" /></label>
+      <label>Paste the Zoom or Google Meet invite<textarea rows="4" value={invite} onChange={(event) => paste(event.target.value)} /></label>
+      <label>Meeting ID<input inputMode="numeric" {...field("meetingId")} /></label>
+      <label>Passcode<input autoComplete="off" autoCapitalize="none" {...field("passcode")} /></label>
+      {form.link && <p className="found">The link opens {new URL(form.link).hostname}.</p>}
+      <div className="choice" role="group" aria-label="How often"><button type="button" aria-pressed={weekly} onClick={() => setWeekly(true)}>Every week</button><button type="button" aria-pressed={!weekly} onClick={() => setWeekly(false)}>One date</button></div>
+      {weekly ? <div className="days" role="group" aria-label="Days">{week.map((day) => <button type="button" key={day} aria-pressed={form.days.includes(day)} onClick={() => set({ ...form, days: form.days.includes(day) ? form.days.filter((x) => x !== day) : [...form.days, day] })}>{dayNames[day]}</button>)}</div>
+        : <label>Date<input type="date" {...field("date")} /></label>}
+      <div className="row"><label>Starts at<input type="time" {...field("time")} /></label><label>Minutes<input type="number" min="5" max="240" {...field("minutes")} /></label></div>
+      {Number(form.minutes) > 40 && <p className="found">A free Zoom meeting ends after 40 minutes.</p>}
+      <p className="found">Times are in {form.zone.replace(/_/g, " ")}. Students elsewhere see their own time.</p>
+      {error && <p role="alert">{error}</p>}
+      <button className="main">Save class</button>
+    </form>
+  );
+}
+
+function Paste({ onSave, onClose }) {
+  const [text, set] = useState(""), found = text && readShared(text);
+  return (
+    <>
+      <button className="back" onClick={onClose}><ArrowLeft size={18} /> Cancel</button>
+      <h1>Paste an invite</h1>
+      <p>Copy the whole message your teacher sent, then paste it here.</p>
+      <label>Teacher's message<textarea rows="6" value={text} onChange={(event) => set(event.target.value)} /></label>
+      {text && !found && <p role="alert">This is not a complete IlmMaktab invite. Copy the whole message and try again. For a plain Zoom invite, choose New class.</p>}
+      {found && <Board><b>{found.name}</b>{found.teacher && <p>With {found.teacher}</p>}<p>{nextLessons(found)[0] ? "Next: " + when(nextLessons(found)[0]) : "This class has already finished."}</p><p>Opens {new URL(joinLink(found)).hostname}. Add it only if you know the person who sent it.</p><button className="main" onClick={() => onSave(found)}>Add this class</button></Board>}
+    </>
+  );
+}
+
+function Class({ item, onEdit, onDelete, onClose, notify }) {
+  const [now, tick] = useState(Date.now()), [asked, ask] = useState(null);
+  useEffect(() => { const timer = setInterval(() => tick(Date.now()), 15000); return () => clearInterval(timer); }, []);
+  const [next] = nextLessons(item, now), soon = next && next - now < 15 * 60000;
+  const copy = (text, what) => navigator.clipboard.writeText(text).then(() => notify(what + " copied."), () => notify("Could not copy. Press and hold it to copy."));
+  const run = (action) => action().catch((problem) => { if (!/cancel|abort/i.test(problem?.message + problem?.name)) notify("That did not work. Try again."); });
+  const actions = {
+    share: ["The message holds the meeting link and passcode. Send it only to this class.", () => run(() => shareWords(item.name, shareText(item)))],
+    edit: ["Only a teacher or parent should change a class.", onEdit],
+    delete: [`This removes ${item.name} and its reminders from this phone. It cannot be undone.`, onDelete],
+  };
+  return (
+    <>
+      <button className="back" onClick={onClose}><ArrowLeft size={18} /> All classes</button>
+      <h1>{item.name}</h1>
+      {item.teacher && <p>With {item.teacher}</p>}
+      <Board className={soon ? "soon" : ""}>
+        <b>{!next ? "No more lessons" : next <= now ? "The class is on now" : soon ? `Starts in ${Math.ceil((next - now) / 60000)} min` : when(next)}</b>
+        <button className="main" onClick={() => openMeeting(joinLink(item))}><Video size={20} /> Join class</button>
+        {item.meetingId && <p className="code"><span>Meeting ID<b>{spaced(item.meetingId)}</b></span><button aria-label="Copy meeting ID" onClick={() => copy(item.meetingId, "Meeting ID")}><Copy size={18} /></button></p>}
+        {item.passcode && <p className="code"><span>Passcode<b>{item.passcode}</b></span><button aria-label="Copy passcode" onClick={() => copy(item.passcode, "Passcode")}><Copy size={18} /></button></p>}
+      </Board>
+      <div className="stack">
+        <button onClick={() => run(() => shareFile(item.name.replace(/[^\p{L}\p{N} -]/gu, "") + ".ics", calendar(item), item.name))}><CalendarPlus size={19} /> Add to calendar</button>
+        <button onClick={() => ask("share")}><Send size={19} /> Invite students</button>
+        <button onClick={() => ask("edit")}><Pencil size={19} /> Change class or meeting</button>
+        <button onClick={() => ask("delete")}><Trash2 size={19} /> Delete class</button>
+      </div>
+      {asked && <GrownUp why={actions[asked][0]} onClose={() => ask(null)} onPass={() => { ask(null); actions[asked][1](); }} />}
+    </>
+  );
+}
+
+export default function Classes({ classes, setClasses, open, go }) {
+  const [gate, ask] = useState(null), [message, notify] = useState(""), [trouble, setTrouble] = useState("");
+  const item = classes.find(({ id }) => id === open);
+  const [editing, edit] = useState(false);
+  async function store(list, asking) {
+    if (!setClasses(list)) { notify("The phone has no room to save this class."); return; }
+    try { setTrouble(await setReminders(list, asking)); } catch { setTrouble("failed"); }
+  }
+  useEffect(() => { setReminders(classes, false).then(setTrouble, () => setTrouble("failed")); }, []);
+  const add = (saved) => { store([...classes.filter(({ id }) => id !== saved.id), saved], true); edit(false); go(saved.id); };
+  let view;
+  if (editing && item) view = <Edit item={item} onSave={add} onClose={() => edit(false)} />;
+  else if (item) view = <Class item={item} notify={notify} onEdit={() => edit(true)} onClose={() => go(null)} onDelete={() => { store(classes.filter(({ id }) => id !== item.id)); go(null); }} />;
+  else if (open === "new") view = <Edit item={blank()} onSave={add} onClose={() => go(null)} />;
+  else if (open === "paste") view = <Paste onSave={add} onClose={() => go(null)} />;
+  else {
+    const list = classes.map((one) => [nextLessons(one)[0], one]).sort((a, b) => (a[0] || Infinity) - (b[0] || Infinity));
+    view = (
+      <>
+        <h1>Classes</h1>
+        {!list.length && <Board><b>No classes yet</b><p>A teacher or parent adds the Zoom meeting once. The phone then reminds you, and one tap opens the class.</p></Board>}
+        <ul className="list">{list.map(([next, one]) => <li key={one.id}><button onClick={() => go(one.id)}><span className="number"><Video size={18} /></span><span><b>{one.name}</b><small>{next ? when(next) : "No more lessons"}</small></span><ChevronRight size={18} /></button></li>)}</ul>
+        <button className="main" onClick={() => ask("paste")}>Paste an invite</button>
+        <button className="second" onClick={() => ask("new")}>New class</button>
+        {!!list.length && trouble === "blocked" && <p role="alert">Reminders are off. Allow notifications for IlmMaktab in the phone's settings.</p>}
+        {!!list.length && trouble === "late" && <p className="found">The phone may show reminders late. <button className="link" onClick={() => allowOnTime().then(() => store(classes))}>Allow on-time reminders</button></p>}
+        {!!list.length && trouble === "failed" && <p role="alert">The reminders could not be set. Close IlmMaktab and open it again.</p>}
+        <p className="note">Everything here stays on this phone. If a teacher changes a class, they send a new invite, and pasting it replaces the old one. Open IlmMaktab at least once a week, so the next reminders are set.</p>
+        {gate && <GrownUp why="Only a teacher or parent should add a class." onClose={() => ask(null)} onPass={() => { ask(null); go(gate); }} />}
+      </>
+    );
+  }
+  return <>{view}{message && <p className="toast" role="status" onAnimationEnd={() => notify("")}>{message}</p>}</>;
+}
