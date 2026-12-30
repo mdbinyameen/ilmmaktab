@@ -3,7 +3,7 @@ export default function About() {
   return (
     <article>
       <h1>About IlmMaktab</h1>
-      <p>Part of the IlmShelf family. This is an early version, 0.2.0.</p>
+      <p>Part of the IlmShelf family. This is an early version, 0.3.0.</p>
       <h3>What has been checked</h3>
       <ul>
         <li>All 571 ayahs in the app match QuranEnc exactly. Their letters and vowels also match Tanzil.</li>
@@ -12,7 +12,7 @@ export default function About() {
       </ul>
       <h3>What has not been checked</h3>
       <ul>
-        <li>No Tajweed teacher or scholar has reviewed the lessons yet. A computer check can find a wrong letter, but it cannot judge teaching.</li>
+        <li>No Tajweed teacher or scholar has reviewed the lessons, or the ready-made courses and their homework, yet. A computer check can find a wrong letter, but it cannot judge teaching.</li>
         <li>The app has no recordings of its own. A teacher can record each lesson and surah and send it to their students. What they say is theirs, and nobody at IlmMaktab checks it.</li>
       </ul>
       <h3>Sources</h3>
@@ -21,6 +21,7 @@ export default function About() {
         <li>Second text used for checking: Tanzil.net.</li>
         <li>English word meanings and Tajweed colours: Quran.com. The authors are not named there.</li>
         <li>Qaida, Tajweed and Arabic lessons: written for IlmShelf. The Urdu was also written for it.</li>
+        <li>Ready-made courses and homework: written for IlmMaktab from these lessons. Nothing is copied from another academy.</li>
         <li>Fonts: Amiri, Figtree, Literata and Noto Nastaliq Urdu, under the SIL Open Font License.</li>
       </ul>
       <h3>Privacy</h3>

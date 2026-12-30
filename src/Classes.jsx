@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, CalendarPlus, ChevronRight, Copy, Pencil, Plus, Send, Trash2, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarPlus, ChevronRight, Copy, Pencil, Plus, Send, Trash2, Video } from "lucide-react";
 import { calendar, cleanClass, joinLink, nextLessons, readInvite, readShared, shareText } from "./classes.js";
 import { cleanReply, readHomework, readReply, savedHomework, work } from "./homework.js";
 import { OpenWork, SetWork, Work, WorkList } from "./Homework.jsx";
+import Plans from "./Plans.jsx";
 import { allowOnTime, openMeeting, setReminders, shareFile, shareWords } from "./phone.js";
 import { Board, Choice, GrownUp } from "./ui.jsx";
 
@@ -75,6 +76,7 @@ function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
   const run = (action) => action().catch((problem) => { if (!/cancel|abort/i.test(problem?.message + problem?.name)) notify("That did not work. Try again."); });
   const actions = {
     set: ["Only the teacher sets homework.", () => go("set", item.id)],
+    plan: ["Only the teacher chooses a course.", () => go("plan", item.id)],
     share: ["The message holds the meeting link and passcode. Send it only to this class.", () => run(() => shareWords(item.name, shareText(item)))],
     edit: ["Only a teacher or parent should change a class.", onEdit],
     delete: [`This removes ${item.name} and its reminders from this phone. It cannot be undone.`, onDelete],
@@ -92,6 +94,7 @@ function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
       </Board>
       {(item.own || !!homework.length) && <h2>Homework</h2>}
       {!!homework.length && <WorkList list={homework} go={go} />}
+      {item.own && <button className="second" onClick={() => ask("plan")}><BookOpen size={19} /> Ready-made courses</button>}
       {item.own && <button className="second" onClick={() => ask("set")}><Plus size={19} /> Homework or class recording</button>}
       <div className="stack">
         <button onClick={() => run(() => shareFile(item.name.replace(/[^\p{L}\p{N} -]/gu, "") + ".ics", calendar(item), item.name))}><CalendarPlus size={19} /> Add to calendar</button>
@@ -106,7 +109,7 @@ function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
 
 export default function Classes({ classes, setClasses, homework, setHomework, open, id, answerId, go }) {
   const [gate, ask] = useState(null), [message, notify] = useState(""), [trouble, setTrouble] = useState("");
-  const item = classes.find((one) => one.id === (open === "set" ? id : open)), task = open === "work" && homework.find((one) => one.id === id);
+  const item = classes.find((one) => one.id === (["set", "plan"].includes(open) ? id : open)), task = open === "work" && homework.find((one) => one.id === id);
   const [editing, edit] = useState(false);
   async function store(list, asking) {
     if (!setClasses(list)) { notify("The phone has no room to save this class."); return; }
@@ -125,6 +128,7 @@ export default function Classes({ classes, setClasses, homework, setHomework, op
   let view;
   if (task) view = <Work key={task.id} homework={task} {...{ answerId, go, notify }} back={() => go(classes.some((one) => one.id === task.classId) ? task.classId : null)} update={(next) => keep(homework.map((one) => (one.id === next.id ? next : one)))} remove={removeWork} onOpened={opened} />;
   else if (open === "set" && item) view = <SetWork item={item} onSave={place} onClose={() => go(item.id)} />;
+  else if (open === "plan" && item) view = <Plans item={item} at={answerId} homework={homework.filter((one) => one.own && one.classId === item.id)} go={go} onSave={place} />;
   else if (editing && item) view = <Edit item={item} onSave={add} onClose={() => edit(false)} />;
   else if (item) view = <Class item={item} homework={homework.filter((one) => one.classId === item.id)} go={go} notify={notify} onEdit={() => edit(true)} onClose={() => go(null)} onDelete={() => { store(classes.filter(({ id }) => id !== item.id)); go(null); }} />;
   else if (open === "new") view = <Edit item={blank()} onSave={add} onClose={() => go(null)} />;

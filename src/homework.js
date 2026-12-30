@@ -12,6 +12,11 @@ export function videoLink(text) {
   return url.protocol === "https:" && sites.some((site) => host === site || host.endsWith("." + site)) && !url.username && !url.password && !url.port ? url.href.slice(0, 600) : "";
 }
 
+/** The lesson that a homework opens in the app. */
+function cleanLesson(value) {
+  const course = value?.course, step = line(value?.step, 80);
+  return ["qaida", "tajweed", "arabic"].includes(course) && step ? { course, step } : null;
+}
 /** The part of a homework that a teacher sends. Null if something needed is missing. */
 export function cleanHomework(value) {
   if (!value || typeof value !== "object") return null;
@@ -20,7 +25,7 @@ export function cleanHomework(value) {
     id: known(value.id), classId: known(value.classId), className: line(value.className, 60), teacher: line(value.teacher, 60),
     title: line(value.title, 80), task: lines(value.task, 1000), copy: line(value.copy, 120),
     ayahs: ayahs && whole(ayahs.surah, 1, 114) && whole(ayahs.from, 1, 286) && whole(ayahs.to, ayahs.from, 286) ? { surah: ayahs.surah, from: ayahs.from, to: ayahs.to } : null,
-    video: videoLink(value.video || ""), record: value.record === true, write: value.write === true,
+    lesson: cleanLesson(value.lesson), video: videoLink(value.video || ""), record: value.record === true, write: value.write === true,
     due: /^\d{4}-\d\d-\d\d$/.test(value.due) && !Number.isNaN(Date.parse(value.due)) ? value.due : "",
   };
   return result.id && result.classId && result.title && (result.record || result.write || result.video) ? result : null;
