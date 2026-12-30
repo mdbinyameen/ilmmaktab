@@ -1,0 +1,54 @@
+/* The look of IlmShelf 2.1.0: its colours, type, sky and glass. The same file is in IlmMaktab and IlmFiqh. */
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#123d3d, #f1eefc); --paper: light-dark(#fcf6e9, #131629); --green: light-dark(#116655, #f8c46c); --muted: light-dark(#546965, #b3afce);
+  --soft: light-dark(#eaf1eb, #2b2f4e); --field: light-dark(#fffef9, #1d2139); --line: light-dark(#e8e6dd, #343956); --border: light-dark(#c9d8ce, #474d72);
+  --solid: light-dark(#105748, #f8c46c); --on-solid: light-dark(#fff, #2a1c05); --warn: light-dark(#a3341c, #ffab8f);
+  --top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px)); --bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --bar: calc(var(--top) + 52px); --float: calc(80px + max(var(--bottom), 10px));
+  --shine: light-dark(#fff, #ffffff66); --edge-shade: light-dark(#4a3b1f40, #0009);
+  font: 16px/1.5 "Figtree Variable", sans-serif; color: var(--ink); background: light-dark(#e2e9e6, #0b0d1a);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; overscroll-behavior: none; }
+#root { position: relative; height: 100dvh; max-width: 700px; margin: auto; overflow: hidden; background: var(--paper); }
+main { height: 100%; overflow: auto; scrollbar-width: none; padding: calc(var(--bar) + 18px) 20px var(--float); scroll-padding: var(--bar) 0 var(--float); }
+main.home { padding-top: 0; }
+h1, h2, h3 { font-family: "Literata Variable", serif; font-weight: 400; text-wrap: pretty; }
+h1 { font-size: 30px; line-height: 1.25; } h2 { font-size: 23px; line-height: 1.3; } h3 { font-size: 19px; line-height: 1.35; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { min-height: 46px; padding: 8px 14px; border: 0; border-radius: 14px; background: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
+button:active { opacity: .68; } button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+svg { flex: none; stroke-width: 1.75; }
+
+.sky { position: relative; margin: 0 -20px 18px; padding: calc(var(--top) + 6px) 20px 22px; color: #fff; background: linear-gradient(#10122abd, #10122a80 45%, #3f2d47e0 80%, #3f2d47), url(/dusk.webp) 50% 100% / cover #3f2d47; }
+.sky :is(h1, p) { margin: 0; color: #fff; } .sky h1 { font-size: 33px; margin-block: 2px 16px; } .sky > p { margin-top: 18px; font-weight: 600; }
+.skyTop { position: sticky; z-index: 4; top: 0; display: block; height: var(--top); margin: 0 -20px calc(-1 * var(--top)); background: #10122a; }
+.skyBar, .topBar { display: flex; align-items: center; gap: 10px; min-height: 52px; } .skyBar b, .topBar b { flex: 1; font: 400 21px "Literata Variable", serif; } .skyBar img, .topBar img { width: 34px; height: 34px; border-radius: 50%; }
+.topBar { position: absolute; z-index: 4; inset: 0 0 auto; height: var(--bar); padding: var(--top) 20px 0; background: color-mix(in srgb, var(--paper) 68%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.9); backdrop-filter: blur(16px) saturate(1.9); box-shadow: 0 .5px 0 var(--edge-shade), 0 6px 18px light-dark(#2b22121a, #0006); }
+
+.glassBar { position: relative; }
+.glassBar > button { position: relative; z-index: 1; }
+.glassLens { position: absolute; top: 0; left: 0; z-index: 0; opacity: 0; pointer-events: none; will-change: transform; border-radius: 999px; background: linear-gradient(160deg, light-dark(#ffffffb3, #ffffff2e), light-dark(#ffffff26, #ffffff1c) 50%, light-dark(#ffffff80, #ffffff14)), color-mix(in srgb, var(--green) 14%, transparent); box-shadow: inset 0 1px 1px var(--shine), 0 0 0 .5px var(--edge-shade), 0 2px 8px light-dark(#4a3b1f26, #0006); transition: opacity .2s, box-shadow .2s; }
+.glassLens.held { box-shadow: inset 0 1px 2px var(--shine), 0 0 0 .5px var(--edge-shade), 0 8px 22px light-dark(#4a3b1f40, #0009); }
+nav.glassBar { position: absolute; z-index: 5; inset: auto 0 max(var(--bottom), 10px); display: flex; width: min(100% - 28px, 440px); margin-inline: auto; padding: 5px; border-radius: 999px; touch-action: none; user-select: none; -webkit-user-select: none; background: color-mix(in srgb, var(--paper) 58%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.9); backdrop-filter: blur(16px) saturate(1.9); box-shadow: inset 1.5px 2px 1.5px -.5px var(--shine), 0 0 0 .5px var(--edge-shade), 0 10px 30px light-dark(#2b221240, #000a); }
+nav.glassBar button { flex: 1; min-width: 0; min-height: 54px; padding: 4px 2px; flex-direction: column; gap: 2px; border-radius: 999px; font-size: 13px; }
+nav.glassBar button:is([aria-current], [data-under]) { color: var(--green); font-weight: 600; } nav.glassBar button[aria-current] svg { fill: color-mix(in srgb, currentColor 18%, transparent); }
+.glassTabs { display: flex; gap: 2px; margin: 12px 0 16px; padding: 4px; overflow: auto hidden; scrollbar-width: none; border-radius: 999px; background: color-mix(in srgb, var(--soft) 62%, transparent); box-shadow: inset 1px 1.5px 1.5px -.5px var(--shine), 0 0 0 .5px var(--edge-shade), 0 4px 14px light-dark(#2b22121f, #0006); }
+.glassTabs button { flex: 1 0 auto; min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 15px; font-weight: 600; white-space: nowrap; color: var(--muted); } .glassTabs [aria-pressed="true"] { color: var(--green); }
+
+.main { width: 100%; min-height: 52px; margin-top: 14px; border-radius: 999px; background: var(--solid); color: var(--on-solid); font-weight: 650; }
+.second { width: 100%; margin-top: 10px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; }
+.back { margin-inline-start: -4px; padding-inline: 0 12px; color: var(--green); font-weight: 600; } [dir="rtl"] .back svg { scale: -1 1; }
+.card { padding: 18px; border: 1px solid var(--line); border-radius: 18px; background: var(--field); }
+.titleLine { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .titleLine h1 { margin: 0; } .bookView { flex: none; padding-inline: 8px; color: var(--green); font-weight: 600; } .bookView span { display: none; }
+input:not([type="checkbox"], [type="range"], [type="file"]), textarea, select { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--field); font-weight: 400; }
+[role="alert"] { color: var(--warn); font-weight: 600; }
+
+/* The book reader sets its own sizes. */
+.paperReader :where(button) { padding: 0; border-radius: 0; min-height: 44px; }
+.paperReader :where(input) { width: auto; }
+.paperReader .paperFlow h2[lang="ar"] { font: 700 1.5em/1.7 Amiri, serif; text-align: center; }
+@media (prefers-reduced-transparency: reduce) { nav.glassBar, .topBar, .glassTabs { background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition: none !important; } }

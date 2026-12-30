@@ -57,8 +57,11 @@ try {
   await page.waitForFunction(() => navigator.clipboard.readText().then((text) => text.includes("ILMMAKTAB1:")));
   const message = await page.evaluate(() => navigator.clipboard.readText());
   await button("Delete class").click(); await grownUp(); await page.getByText("No classes yet").waitFor(); await shot("classes");
-  await button("Paste an invite").click(); await grownUp(); await page.getByLabel("Teacher's message").fill("hello"); await page.getByRole("alert").waitFor();
+  await button("Paste from teacher").click(); await grownUp(); await page.getByLabel("Teacher's message").fill("hello"); await page.getByRole("alert").waitFor();
   await page.getByLabel("Teacher's message").fill(message); await button("Add this class").click(); await page.getByText("812 3456 7890").waitFor();
+  // The book opens at the surah, turns, and comes back to the same place.
+  await page.goto(`${url}#memorise/114/0`); await button("Book view").click(); await page.locator('.paperFlow h2').getByText('An-Nas').waitFor(); await page.waitForTimeout(400); await shot("book");
+  await page.keyboard.press("PageUp"); await page.waitForTimeout(600); await page.goBack(); await page.goBack().catch(() => {}); await page.goto(`${url}#memorise`); await button("Book view").click(); await page.locator(".paperHead").getByText("Al-Falaq").waitFor(); await button("Close book").click(); await page.getByRole("heading", { name: "Memorise" }).waitFor();
   await page.goto(`${url}#about`); await page.getByText("What has not been checked").waitFor(); await fits("about");
   assert.deepEqual(errors, []); assert.deepEqual(outside, []);
   console.log("PASS");

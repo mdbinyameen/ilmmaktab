@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { ArrowLeft, Check, ChevronRight } from "lucide-react";
 import { schedule } from "./lessons/course.js";
 import { useSaved } from "./store.js";
+import { BookButton } from "./shelf/PaperReader.jsx";
+import Voice from "./Voice.jsx";
 import { Arabic, Bar, Board, Choice, Recorder } from "./ui.jsx";
 import data from "./data/quran.json";
 
@@ -22,14 +24,14 @@ function Ayah({ ayah, view }) {
 }
 
 const keyOf = (number, i) => number + ":" + (i + 1);
-export default function Memorise({ surah: open, ayah: at, go }) {
+export default function Memorise({ surah: open, ayah: at, go, read }) {
   const [cards, setCards] = useSaved("ayahs", {}), [view, setView] = useState("read");
   const surah = data.surahs.find(({ number }) => number === open);
   const all = data.surahs.flatMap(({ number, name, ayahs }) => ayahs.map((_, i) => ({ number, name, i, card: cards[keyOf(number, i)] })));
   const due = all.filter(({ card }) => card?.due <= Date.now()).sort((a, b) => a.card.due - b.card.due);
   if (!surah) return (
     <>
-      <h1>Memorise</h1>
+      <div className="titleLine"><h1>Memorise</h1><BookButton onClick={() => read()} /></div>
       <p>Al-Fatihah, then the last part of the Quran from the shortest surahs. Listen to your teacher or a reciter first, then learn one ayah at a time.</p>
       {!!due.length && <button className="main" onClick={() => { setView("all"); go(due[0].number, due[0].i); }}>Revise {due[0].name} {due[0].number}:{due[0].i + 1} ({due.length} due)</button>}
       <ol className="list">{data.surahs.map(({ number, name, ayahs }) => {
@@ -44,13 +46,14 @@ export default function Memorise({ surah: open, ayah: at, go }) {
   return (
     <>
       <button className="back" onClick={() => go(null)}><ArrowLeft size={18} /> All surahs</button>
-      <h1>{surah.name}</h1>
+      <div className="titleLine"><h1>{surah.name}</h1><BookButton onClick={() => read(open, at)} /></div>
       <small>Ayah {at + 1} of {surah.ayahs.length}</small>
       <Bar label="Ayahs learned" value={surah.ayahs.filter((_, i) => cards[keyOf(open, i)]).length} of={surah.ayahs.length} />
       <Choice label="View" options={views} value={view} onChange={setView} />
       <Board><Ayah key={key + view} ayah={ayah} view={view} /></Board>
       {view === "read" && <p className="tones"><span data-tone="length">stretch</span> <span data-tone="nasal">hum</span> <span data-tone="merge">merge</span> <span data-tone="echo">echo</span> <span data-tone="silent">silent</span></p>}
       {view === "some" || view === "all" ? <p className="hint">Say the ayah aloud. Tap a covered word if you need it.</p> : null}
+      <Voice key={"voice" + open} course="surah" step={surah.name} />
       <Recorder key={key} name={`${surah.name} ${open}-${at + 1}`} />
       <button className="main" onClick={() => mark(true)}><Check size={19} /> I know this ayah</button>
       {cards[key] && <button className="second" onClick={() => mark(false)}>I forgot it</button>}
