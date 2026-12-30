@@ -26,6 +26,17 @@ try {
   await button("اردو").click(); await page.locator('article h1[lang="ur"]').waitFor(); await shot("urdu"); await fits("urdu");
   await button("English").click(); await button(/Next step/).click();
   assert.equal(await page.evaluate(() => localStorage["maktab.qaida"]), "[0]");
+  // Listening: off at first. When it is on, a sound that does not match keeps the next step shut, until three tries or a finished round.
+  await page.goto(`${url}#learn/qaida/7`); await page.locator("article h1").waitFor(); assert.ok(await button(/Next step/).isEnabled());
+  await page.getByText("The app listens (trial)").click(); assert.ok(await button(/Next step/).isDisabled()); await page.locator('.listen [lang="ar"]').waitFor(); await shot("listen-notice"); await fits("listen-notice"); await button("I understand").click();
+  for (let word = 0; word < 5; word++) {
+    for (let i = 0; i < 3; i++) { await button("Read aloud", true).click(); await button("Stop").waitFor(); await page.waitForTimeout(900); await button("Stop").click(); await page.getByText(/Try again|not clear enough/).waitFor({ timeout: 30000 }); }
+    if (!word) { await shot("listen"); await fits("listen"); }
+    await button("Go on, and ask my teacher").click();
+  }
+  await page.getByText("Read these to your teacher").waitFor(); assert.ok(await button(/Next step/).isEnabled()); await shot("listen-end");
+  await page.goto(`${url}#learn/qaida`); await page.getByText("Ask your teacher to listen").waitFor();
+  await page.goto(`${url}#learn/qaida/7`); await page.getByText("The app listens (trial)").click(); assert.equal(await button("Read aloud", true).count(), 0);
   // The rule quiz and the Arabic quiz can be finished.
   await page.goto(`${url}#learn/tajweed/23`);
   for (let i = 0; i < 10; i++) { await page.locator(".answers button").first().click(); await button("Next question").click(); }

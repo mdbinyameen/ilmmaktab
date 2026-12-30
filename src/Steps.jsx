@@ -5,6 +5,9 @@ import { qaida } from "./lessons/qaida.js";
 import { lessonUrdu } from "./lessons/urdu.js";
 import { useSaved } from "./store.js";
 import Voice from "./Voice.jsx";
+import Listen from "./Listen.jsx";
+import { practice } from "./listen-items.js";
+import scripts from "./data/listen.json";
 import { Arabic, Bar, Board, Choice, mix, Mixed, Recorder } from "./ui.jsx";
 import data from "./data/quran.json";
 
@@ -82,7 +85,9 @@ export const stepCount = (kind) => courses[kind].steps.length;
 export default function Steps({ kind, at, go }) {
   const { steps, title, intro, next, advice } = courses[kind];
   const [done, setDone] = useSaved(kind, []), [language, setLanguage] = useSaved("language", "en"), [sounds, show] = useState(true);
+  const [listening, listen] = useSaved("listen", false), [teacher, setTeacher] = useSaved(kind + "Ask", []), [open, unlock] = useState(null);
   const upNext = steps.findIndex((_, i) => !done.includes(i)), step = steps[at];
+  const { list, rule } = React.useMemo(() => (step ? practice(kind, at, scripts) : { list: [] }), [kind, at, step]), locked = listening && list.length > 0 && open !== at;
   const finish = () => { setDone([...new Set([...done, at])]); go(at + 1 < steps.length ? at + 1 : null); };
   return (
     <Language.Provider value={language}>
@@ -93,7 +98,7 @@ export default function Steps({ kind, at, go }) {
         <T as="p" values={[steps.length]}>{intro}</T>
         <Bar label="Progress" value={done.length} of={steps.length} />
         <button className="main" onClick={() => go(Math.max(0, upNext))}>{upNext < 0 ? <T>Read again</T> : <T values={[steps[upNext].title]}>{done.length ? "Continue: %1" : "Start: %1"}</T>}</button>
-        <ol className="list">{steps.map((item, i) => <li key={item.title}><button onClick={() => go(i)}><span className={"number" + (done.includes(i) ? " done" : "")}>{done.includes(i) ? <Check size={18} aria-label="Done" /> : i + 1}</span><span><T as="b">{item.title}</T><T as="small">{item.goal}</T></span><ChevronRight size={18} /></button></li>)}</ol>
+        <ol className="list">{steps.map((item, i) => <li key={item.title}><button onClick={() => go(i)}><span className={"number" + (done.includes(i) ? " done" : "")}>{done.includes(i) ? <Check size={18} aria-label="Done" /> : i + 1}</span><span><T as="b">{item.title}</T><T as="small">{item.goal}</T>{teacher.includes(i) && <small className="ask">Ask your teacher to listen</small>}</span><ChevronRight size={18} /></button></li>)}</ol>
         <T as="p" className="note">{advice}</T>
       </> : <article key={at}>
         <T as="small" values={[at + 1, steps.length]}>Step %1 of %2</T>
@@ -112,7 +117,13 @@ export default function Steps({ kind, at, go }) {
         {step.fatihah && <><T as="h3">Al-Fatihah</T><Board>{data.surahs[0].ayahs.map(({ text }, i) => <Arabic as="p" className="ayah" key={i}>{`${text} ﴿${(i + 1).toLocaleString("ar-EG")}﴾`}</Arabic>)}</Board></>}
         {!step.quiz && !step.finder && <Voice course={kind} step={step.title} />}
         {!step.quiz && !step.finder && <Recorder key={at} name={`${kind === "qaida" ? "Qaida" : "Tajweed"} step ${at + 1}`} />}
-        <button className="main" onClick={finish}><Check size={19} /> <T>{at + 1 < steps.length ? next : "Finish"}</T></button>
+        {list.length > 0 && <>
+          <h3>Read aloud</h3>
+          <label className="switch"><span>The app listens (trial)</span><input type="checkbox" role="switch" checked={listening} onChange={() => { listen(!listening); unlock(null); }} /></label>
+          {listening && <Listen key={at} list={list} rule={rule} onFail={() => unlock(at)} onEnd={(ask) => { unlock(at); setTeacher(ask ? [...new Set([...teacher, at])] : teacher.filter((one) => one !== at)); }} />}
+          {locked && <p className="note">Finish reading aloud to open the next step, or switch listening off.</p>}
+        </>}
+        <button className="main" disabled={locked} onClick={finish}><Check size={19} /> <T>{at + 1 < steps.length ? next : "Finish"}</T></button>
       </article>}
     </Language.Provider>
   );
