@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page colour of src/shelf/shelf.css, shown around the web view. -->
+    <color name="page">#fcf6e9</color>
+</resources>

@@ -25,6 +25,8 @@ export const allowOnTime = () => LocalNotifications.changeExactNotificationSetti
 export const onReminder = (open) => { if (native) LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => open(notification.extra?.classId)); };
 
 const base64 = (blob) => new Promise((done, fail) => { const reader = new FileReader(); reader.onload = () => done(reader.result.split(",")[1]); reader.onerror = () => fail(reader.error); reader.readAsDataURL(blob); });
+/** Copies made for the share sheet can hold a child's voice, so they go the next time the app opens. */
+export const clearSent = () => { if (native) Filesystem.rmdir({ path: "send", directory: Directory.Cache, recursive: true }).catch(() => {}); };
 /** Hands a file to the share sheet, or downloads it in a browser. */
 export async function shareFile(name, content, title) {
   if (!native) {
@@ -34,7 +36,7 @@ export async function shareFile(name, content, title) {
     return;
   }
   const text = typeof content === "string";
-  const { uri } = await Filesystem.writeFile({ path: name, directory: Directory.Cache, data: text ? content : await base64(content), ...(text && { encoding: Encoding.UTF8 }) });
+  const { uri } = await Filesystem.writeFile({ path: "send/" + name, directory: Directory.Cache, recursive: true, data: text ? content : await base64(content), ...(text && { encoding: Encoding.UTF8 }) });
   await Share.share({ title, files: [uri] });
 }
 export const shareWords = (title, text) => (native || navigator.share ? (native ? Share.share({ title, text }) : navigator.share({ title, text })) : navigator.clipboard.writeText(text));

@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, CalendarPlus, ChevronRight, Copy, Pencil, Send, Trash2, Video } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ChevronRight, Copy, Pencil, Plus, Send, Trash2, Video } from "lucide-react";
 import { calendar, cleanClass, joinLink, nextLessons, readInvite, readShared, shareText } from "./classes.js";
+import { cleanReply, readHomework, readReply, savedHomework, work } from "./homework.js";
+import { OpenWork, SetWork, Work, WorkList } from "./Homework.jsx";
 import { allowOnTime, openMeeting, setReminders, shareFile, shareWords } from "./phone.js";
-import { Board, GrownUp } from "./ui.jsx";
+import { Board, Choice, GrownUp } from "./ui.jsx";
 
 const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], week = [1, 2, 3, 4, 5, 6, 0];
 const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const when = (at) => new Date(at).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const spaced = (id) => id.replace(/^(\d{3})(\d{3,4})(\d+)$/, "$1 $2 $3");
-const blank = () => ({ id: crypto.randomUUID(), name: "", teacher: "", link: "", meetingId: "", passcode: "", days: [], date: "", time: "17:00", minutes: 30, zone: here });
+const blank = () => ({ id: crypto.randomUUID(), name: "", teacher: "", link: "", meetingId: "", passcode: "", days: [], date: "", time: "17:00", minutes: 30, zone: here, own: true });
 
 function Edit({ item, onSave, onClose }) {
   const [form, set] = useState(item), [invite, setInvite] = useState(""), [weekly, setWeekly] = useState(!item.date), [error, setError] = useState("");
@@ -35,7 +37,7 @@ function Edit({ item, onSave, onClose }) {
       <label>Meeting ID<input inputMode="numeric" {...field("meetingId")} /></label>
       <label>Passcode<input autoComplete="off" autoCapitalize="none" {...field("passcode")} /></label>
       {form.link && <p className="found">The link opens {new URL(form.link).hostname}.</p>}
-      <div className="choice" role="group" aria-label="How often"><button type="button" aria-pressed={weekly} onClick={() => setWeekly(true)}>Every week</button><button type="button" aria-pressed={!weekly} onClick={() => setWeekly(false)}>One date</button></div>
+      <Choice label="How often" options={[["week", "Every week"], ["once", "One date"]]} value={weekly ? "week" : "once"} onChange={(id) => setWeekly(id === "week")} />
       {weekly ? <div className="days" role="group" aria-label="Days">{week.map((day) => <button type="button" key={day} aria-pressed={form.days.includes(day)} onClick={() => set({ ...form, days: form.days.includes(day) ? form.days.filter((x) => x !== day) : [...form.days, day] })}>{dayNames[day]}</button>)}</div>
         : <label>Date<input type="date" {...field("date")} /></label>}
       <div className="row"><label>Starts at<input type="time" {...field("time")} /></label><label>Minutes<input type="number" min="5" max="240" {...field("minutes")} /></label></div>
@@ -47,27 +49,32 @@ function Edit({ item, onSave, onClose }) {
   );
 }
 
-function Paste({ onSave, onClose }) {
-  const [text, set] = useState(""), found = text && readShared(text);
+function Paste({ onSave, onWork, onReply, homework, onClose }) {
+  const [text, set] = useState(""), found = text && readShared(text), task = text && readHomework(text), reply = text && readReply(text);
+  const answered = reply && homework.find(({ answerId }) => answerId === reply.id);
   return (
     <>
       <button className="back" onClick={onClose}><ArrowLeft size={18} /> Cancel</button>
-      <h1>Paste an invite</h1>
-      <p>Copy the whole message your teacher sent, then paste it here.</p>
+      <h1>Paste from teacher</h1>
+      <p>Copy the whole message your teacher sent, then paste it here. It can be a class, homework or feedback.</p>
       <label>Teacher's message<textarea rows="6" value={text} onChange={(event) => set(event.target.value)} /></label>
-      {text && !found && <p role="alert">This is not a complete IlmMaktab invite. Copy the whole message and try again. For a plain Zoom invite, choose New class.</p>}
+      {text && !found && !task && !reply && <p role="alert">This is not a complete IlmMaktab message. Copy the whole message and try again. For a plain Zoom invite, choose New class.</p>}
+      {task && <Board><b dir="auto">{task.title}</b><p>From your teacher{task.className && " for " + task.className}</p><button className="main" onClick={() => onWork(task)}>Add this</button></Board>}
+      {answered && <Board><b dir="auto">{answered.title}</b><p>Your teacher sent feedback.</p><button className="main" onClick={() => onReply(answered, reply)}>Read the feedback</button></Board>}
+      {reply && !answered && <p role="alert">This feedback is for work that was sent from another phone.</p>}
       {found && <Board><b>{found.name}</b>{found.teacher && <p>With {found.teacher}</p>}<p>{nextLessons(found)[0] ? "Next: " + when(nextLessons(found)[0]) : "This class has already finished."}</p><p>Opens {new URL(joinLink(found)).hostname}. Add it only if you know the person who sent it.</p><button className="main" onClick={() => onSave(found)}>Add this class</button></Board>}
     </>
   );
 }
 
-function Class({ item, onEdit, onDelete, onClose, notify }) {
+function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
   const [now, tick] = useState(Date.now()), [asked, ask] = useState(null);
   useEffect(() => { const timer = setInterval(() => tick(Date.now()), 15000); return () => clearInterval(timer); }, []);
   const [next] = nextLessons(item, now), soon = next && next - now < 15 * 60000;
   const copy = (text, what) => navigator.clipboard.writeText(text).then(() => notify(what + " copied."), () => notify("Could not copy. Press and hold it to copy."));
   const run = (action) => action().catch((problem) => { if (!/cancel|abort/i.test(problem?.message + problem?.name)) notify("That did not work. Try again."); });
   const actions = {
+    set: ["Only the teacher sets homework.", () => go("set", item.id)],
     share: ["The message holds the meeting link and passcode. Send it only to this class.", () => run(() => shareWords(item.name, shareText(item)))],
     edit: ["Only a teacher or parent should change a class.", onEdit],
     delete: [`This removes ${item.name} and its reminders from this phone. It cannot be undone.`, onDelete],
@@ -83,6 +90,9 @@ function Class({ item, onEdit, onDelete, onClose, notify }) {
         {item.meetingId && <p className="code"><span>Meeting ID<b>{spaced(item.meetingId)}</b></span><button aria-label="Copy meeting ID" onClick={() => copy(item.meetingId, "Meeting ID")}><Copy size={18} /></button></p>}
         {item.passcode && <p className="code"><span>Passcode<b>{item.passcode}</b></span><button aria-label="Copy passcode" onClick={() => copy(item.passcode, "Passcode")}><Copy size={18} /></button></p>}
       </Board>
+      {(item.own || !!homework.length) && <h2>Homework</h2>}
+      {!!homework.length && <WorkList list={homework} go={go} />}
+      {item.own && <button className="second" onClick={() => ask("set")}><Plus size={19} /> Homework or class recording</button>}
       <div className="stack">
         <button onClick={() => run(() => shareFile(item.name.replace(/[^\p{L}\p{N} -]/gu, "") + ".ics", calendar(item), item.name))}><CalendarPlus size={19} /> Add to calendar</button>
         <button onClick={() => ask("share")}><Send size={19} /> Invite students</button>
@@ -94,9 +104,9 @@ function Class({ item, onEdit, onDelete, onClose, notify }) {
   );
 }
 
-export default function Classes({ classes, setClasses, open, go }) {
+export default function Classes({ classes, setClasses, homework, setHomework, open, id, answerId, go }) {
   const [gate, ask] = useState(null), [message, notify] = useState(""), [trouble, setTrouble] = useState("");
-  const item = classes.find(({ id }) => id === open);
+  const item = classes.find((one) => one.id === (open === "set" ? id : open)), task = open === "work" && homework.find((one) => one.id === id);
   const [editing, edit] = useState(false);
   async function store(list, asking) {
     if (!setClasses(list)) { notify("The phone has no room to save this class."); return; }
@@ -104,11 +114,21 @@ export default function Classes({ classes, setClasses, open, go }) {
   }
   useEffect(() => { setReminders(classes, false).then(setTrouble, () => setTrouble("failed")); }, []);
   const add = (saved) => { store([...classes.filter(({ id }) => id !== saved.id), saved], true); edit(false); go(saved.id); };
+  const keep = (list) => setHomework(list) || (notify("The phone has no room to save this homework."), false);
+  const place = (made) => {
+    const saved = savedHomework({ ...homework.find((one) => one.id === made.id), ...made });
+    if (saved && keep([...homework.filter((one) => one.id !== saved.id), saved])) go("work", saved.id);
+  };
+  const removeWork = () => Promise.all([work.remove("draft/" + task.id), work.removeAnswers(task.id)]).then(() => { keep(homework.filter((one) => one !== task)); go(null); }, () => notify("That did not work. Try again."));
+  // An answer brings its homework along, so another teacher's phone can open it too.
+  const opened = ({ homework: from, id: answer }) => { if (homework.some((one) => one.id === from.id) || keep([...homework, savedHomework({ ...from, own: true })])) go("work", from.id, answer); };
   let view;
-  if (editing && item) view = <Edit item={item} onSave={add} onClose={() => edit(false)} />;
-  else if (item) view = <Class item={item} notify={notify} onEdit={() => edit(true)} onClose={() => go(null)} onDelete={() => { store(classes.filter(({ id }) => id !== item.id)); go(null); }} />;
+  if (task) view = <Work key={task.id} homework={task} {...{ answerId, go, notify }} back={() => go(classes.some((one) => one.id === task.classId) ? task.classId : null)} update={(next) => keep(homework.map((one) => (one.id === next.id ? next : one)))} remove={removeWork} onOpened={opened} />;
+  else if (open === "set" && item) view = <SetWork item={item} onSave={place} onClose={() => go(item.id)} />;
+  else if (editing && item) view = <Edit item={item} onSave={add} onClose={() => edit(false)} />;
+  else if (item) view = <Class item={item} homework={homework.filter((one) => one.classId === item.id)} go={go} notify={notify} onEdit={() => edit(true)} onClose={() => go(null)} onDelete={() => { store(classes.filter(({ id }) => id !== item.id)); go(null); }} />;
   else if (open === "new") view = <Edit item={blank()} onSave={add} onClose={() => go(null)} />;
-  else if (open === "paste") view = <Paste onSave={add} onClose={() => go(null)} />;
+  else if (open === "paste") view = <Paste onSave={add} onWork={place} homework={homework} onReply={(one, reply) => { if (keep(homework.map((each) => (each === one ? { ...one, reply: cleanReply(reply) } : each)))) go("work", one.id); }} onClose={() => go(null)} />;
   else {
     const list = classes.map((one) => [nextLessons(one)[0], one]).sort((a, b) => (a[0] || Infinity) - (b[0] || Infinity));
     view = (
@@ -116,13 +136,15 @@ export default function Classes({ classes, setClasses, open, go }) {
         <h1>Classes</h1>
         {!list.length && <Board><b>No classes yet</b><p>A teacher or parent adds the Zoom meeting once. The phone then reminds you, and one tap opens the class.</p></Board>}
         <ul className="list">{list.map(([next, one]) => <li key={one.id}><button onClick={() => go(one.id)}><span className="number"><Video size={18} /></span><span><b>{one.name}</b><small>{next ? when(next) : "No more lessons"}</small></span><ChevronRight size={18} /></button></li>)}</ul>
-        <button className="main" onClick={() => ask("paste")}>Paste an invite</button>
+        {!!homework.length && <><h2>Homework</h2><WorkList list={homework} go={go} /></>}
+        <button className="main" onClick={() => ask("paste")}>Paste from teacher</button>
         <button className="second" onClick={() => ask("new")}>New class</button>
+        <OpenWork notify={notify} onDone={opened} />
         {!!list.length && trouble === "blocked" && <p role="alert">Reminders are off. Allow notifications for IlmMaktab in the phone's settings.</p>}
         {!!list.length && trouble === "late" && <p className="found">The phone may show reminders late. <button className="link" onClick={() => allowOnTime().then(() => store(classes))}>Allow on-time reminders</button></p>}
         {!!list.length && trouble === "failed" && <p role="alert">The reminders could not be set. Close IlmMaktab and open it again.</p>}
-        <p className="note">Everything here stays on this phone. If a teacher changes a class, they send a new invite, and pasting it replaces the old one. Open IlmMaktab at least once a week, so the next reminders are set.</p>
-        {gate && <GrownUp why="Only a teacher or parent should add a class." onClose={() => ask(null)} onPass={() => { ask(null); go(gate); }} />}
+        <p className="note">Classes and homework stay on this phone, and travel only in the messages you send. If a teacher changes a class, they send a new invite, and pasting it replaces the old one. Open IlmMaktab at least once a week, so the next reminders are set.</p>
+        {gate && <GrownUp why="Only a teacher or parent should add classes and homework." onClose={() => ask(null)} onPass={() => { ask(null); go(gate); }} />}
       </>
     );
   }

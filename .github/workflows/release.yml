@@ -1,0 +1,102 @@
+name: Release IlmMaktab
+
+# Runs only when someone starts it. With both boxes off it builds and checks, and publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the GitHub release
+        type: boolean
+        default: false
+      play_upload:
+        description: Upload the signed bundle to Google Play
+        type: boolean
+        default: false
+      play_track:
+        description: Google Play track
+        type: choice
+        options: [internal, alpha, production]
+        default: internal
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PLAY_TRACK: ${{ inputs.play_track }}
+    steps:
+      - name: Publishing is only allowed from main
+        if: (inputs.publish || inputs.play_upload) && github.ref != 'refs/heads/main'
+        run: exit 1
+
+      - name: Production needs its own switch
+        if: inputs.play_upload && inputs.play_track == 'production' && vars.PLAY_PRODUCTION_ENABLED != 'true'
+        run: |
+          echo "Production upload is disabled. Set repository variable PLAY_PRODUCTION_ENABLED=true first."
+          exit 1
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Prepare the test signing key
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.android"
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          elif [ "$PUBLISH" = true ]; then
+            echo "::error::Add the secret DEBUG_KEYSTORE_B64 first. Without it, this APK could not update an installed app."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Build, check and release on GitHub
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [ "$PUBLISH" = true ]; then ./tools/release.sh --publish; else ./tools/release.sh; fi
+
+      - name: Build the signed bundle and send it to Google Play
+        if: inputs.play_upload
+        env:
+          UPLOAD_KEYSTORE_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.p12
+        run: |
+          test -n "$UPLOAD_KEYSTORE_B64" && test -n "$UPLOAD_KEY_PASSWORD" && test -n "$PLAY_SERVICE_ACCOUNT_JSON"
+          umask 077
+          printf '%s' "$UPLOAD_KEYSTORE_B64" | base64 --decode > "$UPLOAD_KEYSTORE"
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play.json"
+          ./android/gradlew --no-daemon -p android -PplayUpload=true :app:bundleRelease
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          verdict="$(jarsigner -J-Duser.language=en -verify "$bundle")"
+          case "$verdict" in *"unsigned entries"*) exit 1;; *"jar verified."*) ;; *) exit 1;; esac
+          code="$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' android/app/build.gradle)"
+          python3 tools/play_upload.py --package app.ilmmaktab --bundle "$bundle" \
+            --version-code "$code" --track "$PLAY_TRACK" --service-account "$RUNNER_TEMP/play.json"
+
+      - name: Remove temporary credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.p12" "$RUNNER_TEMP/play.json"

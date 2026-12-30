@@ -4,6 +4,7 @@ import { afterMim, afterNun, alphabet, questions, tajweed } from "./lessons/tajw
 import { qaida } from "./lessons/qaida.js";
 import { lessonUrdu } from "./lessons/urdu.js";
 import { useSaved } from "./store.js";
+import Voice from "./Voice.jsx";
 import { Arabic, Bar, Board, Choice, mix, Mixed, Recorder } from "./ui.jsx";
 import data from "./data/quran.json";
 
@@ -109,6 +110,7 @@ export default function Steps({ kind, at, go }) {
         {step.finder && <Finder />}
         {step.quiz && <RuleQuiz />}
         {step.fatihah && <><T as="h3">Al-Fatihah</T><Board>{data.surahs[0].ayahs.map(({ text }, i) => <Arabic as="p" className="ayah" key={i}>{`${text} ﴿${(i + 1).toLocaleString("ar-EG")}﴾`}</Arabic>)}</Board></>}
+        {!step.quiz && !step.finder && <Voice course={kind} step={step.title} />}
         {!step.quiz && !step.finder && <Recorder key={at} name={`${kind === "qaida" ? "Qaida" : "Tajweed"} step ${at + 1}`} />}
         <button className="main" onClick={finish}><Check size={19} /> <T>{at + 1 < steps.length ? next : "Finish"}</T></button>
       </article>}

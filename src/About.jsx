@@ -3,7 +3,7 @@ export default function About() {
   return (
     <article>
       <h1>About IlmMaktab</h1>
-      <p>Part of the IlmShelf family. This is an early version, 0.1.0.</p>
+      <p>Part of the IlmShelf family. This is an early version, 0.2.0.</p>
       <h3>What has been checked</h3>
       <ul>
         <li>All 571 ayahs in the app match QuranEnc exactly. Their letters and vowels also match Tanzil.</li>
@@ -13,7 +13,7 @@ export default function About() {
       <h3>What has not been checked</h3>
       <ul>
         <li>No Tajweed teacher or scholar has reviewed the lessons yet. A computer check can find a wrong letter, but it cannot judge teaching.</li>
-        <li>There is no recitation audio. Learn the sounds from a teacher.</li>
+        <li>The app has no recordings of its own. A teacher can record each lesson and surah and send it to their students. What they say is theirs, and nobody at IlmMaktab checks it.</li>
       </ul>
       <h3>Sources</h3>
       <ul>
@@ -21,10 +21,10 @@ export default function About() {
         <li>Second text used for checking: Tanzil.net.</li>
         <li>English word meanings and Tajweed colours: Quran.com. The authors are not named there.</li>
         <li>Qaida, Tajweed and Arabic lessons: written for IlmShelf. The Urdu was also written for it.</li>
-        <li>Fonts: Amiri, Figtree and Noto Nastaliq Urdu, under the SIL Open Font License.</li>
+        <li>Fonts: Amiri, Figtree, Literata and Noto Nastaliq Urdu, under the SIL Open Font License.</li>
       </ul>
       <h3>Privacy</h3>
-      <p>There are no accounts, ads or tracking. Progress, classes and passcodes stay on this phone. A recording is kept only while its page is open, and leaves the phone only when a grown-up sends it. Zoom and Google Meet have their own rules and ages, so a parent should set them up.</p>
+      <p>There are no accounts, ads or tracking, and IlmMaktab has no server. Progress, classes, homework and passcodes stay on this phone. A recording made while memorising is kept only while its page is open. Homework recordings and writing stay on the phone until you delete the homework. They leave it only when a grown-up sends them, and then a copy is in the app you sent them with and on the teacher's phone. A link to a class recording opens on Zoom, Google Drive or YouTube. Those sites and Google Meet have their own rules and ages, so a parent should set them up.</p>
     </article>
   );
 }

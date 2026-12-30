@@ -35,18 +35,20 @@ export function cleanClass(value) {
     time: /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : "", minutes: Number.isInteger(minutes) && minutes >= 5 && minutes <= 240 ? minutes : 30,
     zone: zones.has(zone) ? zone : "",
   };
+  // Set only on the phone where the teacher made the class. An invite never carries it.
+  if (value.own === true) result.own = true;
   const complete = result.id && result.name && result.time && result.zone && (result.days.length || result.date) && joinLink(result);
   return complete ? result : null;
 }
 
 const MARK = "ILMMAKTAB1:";
 /** The text a teacher sends to the class. It holds the passcode, so it belongs only in the class's own chat. */
-export const shareText = (item) => `${item.name}\n\nOpen IlmMaktab, choose Classes, then "Paste an invite", and paste this whole message.\n\n${MARK}${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(item))))}`;
+export const shareText = (item) => `${item.name}\n\nOpen IlmMaktab, choose Classes, then "Paste from teacher", and paste this whole message.\n\n${MARK}${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ ...item, own: undefined }))))}`;
 /** A class from a teacher's message, or null. */
 export function readShared(text) {
   const code = String(text).match(/ILMMAKTAB1:([A-Za-z0-9+/=]{20,4000})/)?.[1];
   if (!code) return null;
-  try { return cleanClass(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code), (char) => char.charCodeAt(0))))); } catch { return null; }
+  try { return cleanClass({ ...JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(code), (char) => char.charCodeAt(0)))), own: false }); } catch { return null; }
 }
 
 const parts = (zone) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
