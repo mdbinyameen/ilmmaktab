@@ -52,6 +52,14 @@ try {
   await student.goto(`${url}#learn/qaida/0`); await student.getByText("Listen to Ustadh").waitFor(); assert.ok(await student.locator(".voice audio").evaluate((sound) => new Promise((done) => { if (sound.readyState) done(true); sound.onloadedmetadata = () => done(true); sound.onerror = () => done(false); }))); await look("hear");
   await student.goto(`${url}#learn/qaida/1`); await press(/Teachers: record this/).waitFor(); assert.equal(await student.getByText("Listen to Ustadh").count(), 0); await student.goto(url);
   await press(/Al-Ikhlas/).click(); await press("Delete homework").click(); await pass(); await press("Paste from teacher").waitFor(); assert.equal(await student.evaluate(() => new Promise((done) => { indexedDB.open("maktab", 1).onsuccess = ({ target }) => { target.result.transaction("work").objectStore("work").count().onsuccess = (event) => done(event.target.result); }; })), 1);
+  // A ready-made course: the teacher picks a week, changes it, and the student opens the lesson from the homework.
+  await teacher.goto(`${url}#classes`); await button(/Qaida group/).first().click(); await button("Ready-made courses").click(); await grownUp(); await page.getByRole("heading", { name: "Ready-made courses" }).waitFor(); await shot("courses"); await fits("courses");
+  await button(/^Tajweed/).click(); await page.locator('[aria-current="step"]', { hasText: "Where letters are said" }).waitFor(); await shot("weeks"); await fits("weeks"); await button(/The six-count stretch/).click();
+  assert.equal(await page.getByLabel("Title").inputValue(), "Tajweed 20: The six-count stretch"); assert.equal(await page.getByLabel("From ayah").inputValue(), "5"); assert.match(await page.getByLabel("For (optional)").inputValue(), /^\d{4}-\d\d-\d\d$/); await shot("week"); await fits("week");
+  await page.getByLabel("What to do").fill("Only ayah 7 this week."); await button("Save homework").click(); await page.locator("p.task", { hasText: "Only ayah 7 this week." }).waitFor(); assert.equal(await page.locator(".ayah").count(), 3); await shot("course-homework");
+  await button("Send to the class").click(); await grownUp(); await teacher.waitForFunction(() => navigator.clipboard.readText().then((text) => text.includes("six-count") && text.includes("ILMWORK1:"))); const weekly = await note(teacher);
+  await page.goBack(); await page.goBack(); await page.locator("li", { hasText: "The six-count stretch" }).getByText("Homework set").waitFor();
+  await student.goto(`${url}#classes/paste`); await student.getByLabel("Teacher's message").fill(weekly); await press("Add this").click(); await press("Open the lesson").click(); await student.getByRole("heading", { name: "The six-count stretch" }).waitFor();
   assert.deepEqual(errors, []); assert.deepEqual(outside, []);
   console.log("PASS");
 } catch (error) { await shot("failure"); console.error(errors); throw error; } finally { await browser.close(); await server.close(); }

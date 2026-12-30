@@ -1,6 +1,6 @@
 # IlmMaktab
 
-Qaida, Tajweed, Arabic and memorising for children, with class reminders, tap to join for Zoom or Google Meet, homework, and recordings by the teacher. Version 0.2.0, a test version.
+Qaida, Tajweed, Arabic and memorising for children, with class reminders, tap to join for Zoom or Google Meet, homework, and recordings by the teacher. Version 0.3.0, a test version.
 
 - `npm install`, then `npm test` and `npx vite build && npm run smoke`.
 - `tools/build-data.mjs` packs the Quran text and lessons from IlmShelf. `tools/check-sources.py` compares every ayah with QuranEnc and Tanzil.
@@ -10,12 +10,13 @@ Qaida, Tajweed, Arabic and memorising for children, with class reminders, tap to
 There is no server. Homework and feedback travel as messages, and a student's work or a teacher's reading as an `.ilmmaktab` file that people send each other.
 
 - `src/homework.js` checks everything that arrives and keeps recordings in IndexedDB. `src/Homework.jsx` holds the screens, `src/WritingPad.jsx` the paper, and `src/Voice.jsx` the teacher's reading of a step or surah.
+- `src/plans.js` holds the ready-made courses, one homework a week for each lesson. If you add or move a lesson, add its week in the same place. The tests check that each rule is in the ayahs of its homework.
 - A teacher's reading is kept under the step's title. If you rename a step, its recordings no longer show.
 - `src/shelf/` is the look and the book reader of IlmShelf 2.1.0. IlmFiqh has the same files. Change them in both.
 
 ## Not checked yet
 
-- No Tajweed teacher has reviewed the lessons.
+- No Tajweed teacher has reviewed the lessons or the ready-made courses.
 - The app has not been tried on a real phone.
 - The app has no recordings of its own. A changed class needs a new invite.
 - Sending `.ilmmaktab` files through WhatsApp or other apps has not been tried.

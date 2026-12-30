@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronRight, FileUp, Plus, RotateCcw, Send, Trash2, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronRight, FileUp, Plus, RotateCcw, Send, Trash2, Video } from "lucide-react";
 import data from "./data/quran.json";
 import { answerFile, homeworkText, largestFile, mostPages, readAnswer, readVoice, replyText, results, toAddress, toBlob, videoLink, voiceKey, work } from "./homework.js";
+import { lessonPlace } from "./plans.js";
 import { openMeeting, shareFile, shareWords } from "./phone.js";
 import { load, save } from "./store.js";
 import { Arabic, Board, GrownUp, Recorder } from "./ui.jsx";
@@ -16,8 +17,8 @@ export const WorkList = ({ list, go }) => <ul className="list">{list.map((one) =
 const PenMark = () => <span aria-hidden="true" className="nib">✎</span>;
 
 /** A teacher writes the homework once and sends it to the class chat. */
-export function SetWork({ item, onSave, onClose }) {
-  const [form, set] = useState({ title: "", task: "", copy: "", due: "", video: "", surah: "", from: 1, to: 1, record: true, write: false }), [error, setError] = useState("");
+export function SetWork({ item, start, onSave, onClose }) {
+  const [form, set] = useState({ title: "", task: "", copy: "", due: "", video: "", surah: "", from: 1, to: 1, record: true, write: false, ...start }), [error, setError] = useState("");
   const field = (key) => ({ value: form[key], onChange: (event) => set({ ...form, [key]: event.target.value }) });
   const surah = surahOf(Number(form.surah)), count = surah?.ayahs.length || 1;
   function submit(event) {
@@ -27,7 +28,7 @@ export function SetWork({ item, onSave, onClose }) {
     if (!form.record && !form.write && !form.video.trim()) return setError("Choose recording, writing or both, or add a class recording.");
     const from = Number(form.from), to = Number(form.to);
     if (surah && !(from >= 1 && from <= to && to <= count)) return setError(`${surah.name} has ${count} ayahs. Check the numbers.`);
-    onSave({ id: crypto.randomUUID(), classId: item.id, className: item.name, teacher: item.teacher, title: form.title, task: form.task, copy: form.write ? form.copy : "", due: form.due, video: form.video, ayahs: surah ? { surah: surah.number, from, to } : null, record: form.record, write: form.write, own: true });
+    onSave({ id: crypto.randomUUID(), classId: item.id, className: item.name, teacher: item.teacher, title: form.title, task: form.task, copy: form.write ? form.copy : "", due: form.due, video: form.video, ayahs: surah ? { surah: surah.number, from, to } : null, record: form.record, write: form.write, lesson: start?.lesson, own: true });
   }
   return (
     <form className="form" onSubmit={submit}>
@@ -52,12 +53,13 @@ export function SetWork({ item, onSave, onClose }) {
 }
 
 function Task({ homework }) {
-  const { ayahs, task, due, teacher } = homework, surah = ayahs && surahOf(ayahs.surah), list = surah?.ayahs.slice(ayahs.from - 1, ayahs.to) || [];
+  const { ayahs, task, due, teacher, lesson } = homework, place = lesson && lessonPlace(lesson), surah = ayahs && surahOf(ayahs.surah), list = surah?.ayahs.slice(ayahs.from - 1, ayahs.to) || [];
   return (
     <>
       <h1 dir="auto">{homework.title}</h1>
       <p><small>{[homework.className, teacher && "with " + teacher, due && "for " + day(due)].filter(Boolean).join(", ")}</small></p>
       {task && <p className="task" dir="auto">{task}</p>}
+      {place && <button className="second" onClick={() => { location.hash = place; }}><BookOpen size={19} /> Open the lesson</button>}
       {homework.video && <button className="second" onClick={() => openMeeting(homework.video)}><Video size={19} /> Watch the class again</button>}
       {!!list.length && <Board><small>{surah.name} {ayahs.from}{ayahs.to > ayahs.from ? " to " + ayahs.to : ""}</small>{list.map(({ text }, i) => <Arabic as="p" className="ayah" key={i}>{text}</Arabic>)}</Board>}
       {ayahs && !list.length && <p>Surah {ayahs.surah}, ayah {ayahs.from} to {ayahs.to}. Read it from your Quran.</p>}
