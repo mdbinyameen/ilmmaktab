@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Check, ChevronRight, FileUp, Plus, RotateCcw, Send, Trash2, Video } from "lucide-react";
+import Wheel from "./shelf/Wheel.jsx";
 import data from "./data/quran.json";
 import { answerFile, homeworkText, largestFile, mostPages, readAnswer, readVoice, replyText, results, toAddress, toBlob, videoLink, voiceKey, work } from "./homework.js";
 import { lessonPlace } from "./plans.js";
@@ -36,7 +37,7 @@ export function SetWork({ item, start, onSave, onClose }) {
       <h1>Homework or class recording</h1>
       <label>Title<input {...field("title")} maxLength="80" placeholder="Read Al-Ikhlas aloud" /></label>
       <label>What to do<textarea rows="4" maxLength="1000" dir="auto" {...field("task")} /></label>
-      <label>Ayahs to read (optional)<select {...field("surah")} onChange={(event) => set({ ...form, surah: event.target.value, from: 1, to: surahOf(Number(event.target.value))?.ayahs.length || 1 })}><option value="">None</option>{data.surahs.map(({ number, name }) => <option key={number} value={number}>{number}. {name}</option>)}</select></label>
+      <label>Ayahs to read (optional)<Wheel {...field("surah")} onChange={(event) => set({ ...form, surah: event.target.value, from: 1, to: surahOf(Number(event.target.value))?.ayahs.length || 1 })}><option value="">None</option>{data.surahs.map(({ number, name }) => <option key={number} value={number}>{number}. {name}</option>)}</Wheel></label>
       {surah && <div className="row"><label>From ayah<input type="number" min="1" max={count} {...field("from")} /></label><label>To ayah<input type="number" min="1" max={count} {...field("to")} /></label></div>}
       <fieldset><legend>Students answer by</legend>
         <label className="switch">Recording their voice<input type="checkbox" checked={form.record} onChange={(event) => set({ ...form, record: event.target.checked })} /></label>

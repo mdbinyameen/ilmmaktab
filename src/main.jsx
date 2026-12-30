@@ -7,6 +7,7 @@ import "./style.css";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BookOpen, Brain, Info, Video } from "lucide-react";
+import { watchTouch } from "./shelf/haptics.js";
 import Steps, { stepCount } from "./Steps.jsx";
 import Course from "./Course.jsx";
 import Memorise from "./Memorise.jsx";
@@ -85,4 +86,5 @@ function App() {
     </Frame>
   );
 }
+watchTouch();
 createRoot(document.getElementById("root")).render(<App />);

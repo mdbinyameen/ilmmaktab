@@ -1,4 +1,5 @@
 import React from "react";
+import TouchChoice from "./shelf/TouchChoice.jsx";
 export default function About() {
   return (
     <article>
@@ -24,6 +25,7 @@ export default function About() {
         <li>Ready-made courses and homework: written for IlmMaktab from these lessons. Nothing is copied from another academy.</li>
         <li>Fonts: Amiri, Figtree, Literata and Noto Nastaliq Urdu, under the SIL Open Font License.</li>
       </ul>
+      <TouchChoice />
       <h3>Privacy</h3>
       <p>There are no accounts, ads or tracking, and IlmMaktab has no server. Progress, classes, homework and passcodes stay on this phone. A recording made while memorising is kept only while its page is open. Homework recordings and writing stay on the phone until you delete the homework. They leave it only when a grown-up sends them, and then a copy is in the app you sent them with and on the teacher's phone. A link to a class recording opens on Zoom, Google Drive or YouTube. Those sites and Google Meet have their own rules and ages, so a parent should set them up.</p>
     </article>
