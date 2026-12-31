@@ -30,10 +30,22 @@ A teacher adds students to a class. `src/roster.js` works out attendance, readin
 - Sign-in needs an Android OAuth client in Google Cloud for `app.ilmmaktab` with the SHA-1 of the key that signed the app, and the Drive API switched on. Test downloads, the Play upload key and Play's own signing key have different SHA-1 values.
 - Google Analytics needs `android/app/google-services.json`, which Git ignores. Without it the question is not shown. It counts four teacher pages, only after a yes, and never children's pages.
 
+## Privacy
+
+The app needs no account, has no ads and sends nothing to BM Tech Studios. The full policy is in [privacy.html](public/privacy.html), and the About page has a short version. Change both when you change what the app keeps or sends.
+
+| Data | Where it goes |
+| --- | --- |
+| Progress, classes, homework, recordings, students and payments | Stays on the phone, unless someone shares it |
+| The same without recordings, writing and unfinished homework | The user's own Google Drive, only after signing in |
+| How often four teacher pages are opened, with a random ID, phone details and rough location | Google Analytics, only after a teacher says yes |
+
+Before a public release, put the policy on a public web address, add that address to Play Console and the Google sign-in screen, and fill in the Data safety form. No lawyer has checked the policy.
+
 ## Not checked yet
 
 - No Tajweed teacher has reviewed the lessons or the ready-made courses.
-- The app has not been tried on a real phone. Google sync was tested only with a pretend Google Drive.
+- The app has not been tried on a real phone. Google sync was tested only with a pretend Google Drive. Google's own sign-in page opens on an emulator, but no real account has been used.
 - The app has no recordings of its own. A changed class needs a new invite.
 - Sending `.ilmmaktab` files through WhatsApp or other apps has not been tried.
 

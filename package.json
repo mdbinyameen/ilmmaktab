@@ -2,7 +2,7 @@
   "name": "ilmmaktab",
   "version": "0.6.0",
   "private": true,
-  "description": "Qaida, Tajweed, Quranic Arabic, memorising and class reminders for children, offline and without accounts",
+  "description": "Qaida, Tajweed, Quranic Arabic, memorising and class reminders for children, offline, with optional Google sync",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
