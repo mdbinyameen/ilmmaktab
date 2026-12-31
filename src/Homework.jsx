@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, Check, ChevronRight, FileUp, Plus, RotateCcw, Send
 import Wheel from "./shelf/Wheel.jsx";
 import data from "./data/quran.json";
 import { answerFile, homeworkText, largestFile, mostPages, readAnswer, readVoice, replyText, results, toAddress, toBlob, videoLink, voiceKey, work } from "./homework.js";
+import { ownerOf } from "./roster.js";
 import { lessonPlace } from "./plans.js";
 import { openMeeting, shareFile, shareWords } from "./phone.js";
 import { load, save } from "./store.js";
@@ -125,17 +126,18 @@ const Listen = ({ address, label }) => {
   return url && <audio controls src={url} aria-label={label} />;
 };
 /** One student's work, with the teacher's words back to them. */
-function Answer({ answer, homework, onMark, onDelete, onClose, notify }) {
+function Answer({ answer, homework, students, noted, onMark, onDelete, onClose, notify }) {
   const [words, set] = useState(answer.reply?.words || ""), [result, choose] = useState(answer.reply?.result || "");
   async function reply() {
     const made = { id: answer.id, result, words };
-    try { await onMark({ ...answer, reply: made }); await shareWords(homework.title, replyText(homework, made)); } catch (problem) { failed(problem, notify); }
+    try { const marked = { ...answer, reply: made }; await onMark(marked); await noted(marked); await shareWords(homework.title, replyText(homework, made)); } catch (problem) { failed(problem, notify); }
   }
   return (
     <>
       <button className="back" onClick={onClose}><ArrowLeft size={18} /> {homework.title}</button>
       <h1>{answer.student}</h1>
       <p><small>Sent {new Date(answer.sent).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</small></p>
+      {!!students.length && <label>Student<Wheel aria-label="Whose work this is" value={ownerOf(students, answer)?.id || ""} onChange={({ target }) => noted(answer, students.find(({ id }) => id === target.value) || null)}><option value="">Not in my list</option>{students.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</Wheel></label>}
       {answer.sound && <Listen address={answer.sound} label={answer.student + "'s recording"} />}
       {answer.pages.map((page, i) => <Paper key={i} copy={homework.copy}><img src={page} alt={"Writing page " + (i + 1)} /></Paper>)}
       {answer.words && <p className="task card" dir="auto">{answer.words}</p>}
@@ -149,7 +151,7 @@ function Answer({ answer, homework, onMark, onDelete, onClose, notify }) {
 }
 
 /** Opens files from students and teachers. Work finds its own homework, and a reading its own step. */
-export function OpenWork({ onDone, notify }) {
+export function OpenWork({ onDone, onAnswer, notify }) {
   const [asking, ask] = useState(false), input = useRef(null);
   async function take(event) {
     const files = [...event.target.files];
@@ -160,7 +162,7 @@ export function OpenWork({ onDone, notify }) {
       if (voice) { try { await work.put(voiceKey(voice), voice); voices++; continue; } catch { notify("The phone has no room to save this recording."); return; } }
       if (!answer) { bad++; continue; }
       const key = `answer/${answer.homework.id}/${answer.id}`;
-      try { await work.put(key, answer); last = answer; } catch { notify("The phone has no room to save this work."); return; }
+      try { await work.put(key, answer); await onAnswer(answer); last = answer; } catch { notify("The phone has no room to save this work."); return; }
     }
     if (bad) notify(bad === 1 ? "One file is not from IlmMaktab, or it is damaged." : `${bad} files are not from IlmMaktab, or they are damaged.`);
     else if (voices) notify(voices === 1 ? "Saved. Hear your teacher on that lesson's page." : `Saved ${voices} recordings. Hear them on their lesson pages.`);
@@ -175,12 +177,12 @@ export function OpenWork({ onDone, notify }) {
   );
 }
 
-export function Work({ homework, answerId, go, back, update, remove, onOpened, notify }) {
+export function Work({ homework, answerId, go, back, update, remove, onOpened, students, noted, notify }) {
   const [answers, set] = useState([]), [asked, ask] = useState(null), [seen, look] = useState(0);
   useEffect(() => { let active = true; if (homework.own) work.answers(homework.id).then((list) => active && set(list), () => notify("The students' work could not be opened.")); return () => { active = false; }; }, [homework.id, answerId, seen]);
   const answer = useMemo(() => answers.find(({ id }) => id === answerId), [answers, answerId]);
   const key = (one) => `answer/${homework.id}/${one.id}`;
-  if (homework.own && answer) return <Answer key={answer.id} {...{ answer, homework, notify }} onClose={() => go("work", homework.id)}
+  if (homework.own && answer) return <Answer key={answer.id} {...{ answer, homework, noted, notify }} students={students.filter((one) => one.classId === homework.classId || one.work.some(({ answer: id }) => id === answer.id))} onClose={() => go("work", homework.id)}
     onMark={async (marked) => { await work.put(key(marked), marked); look(seen + 1); }} onDelete={() => work.remove(key(answer)).then(() => go("work", homework.id), (problem) => failed(problem, notify))} />;
   const actions = {
     send: ["The message holds the homework and any class recording link. Send it only to this class.", () => shareWords(homework.title, homeworkText(homework)).catch((problem) => failed(problem, notify))],
@@ -195,7 +197,7 @@ export function Work({ homework, answerId, go, back, update, remove, onOpened, n
         <h2>Students' work</h2>
         {answers.length ? <ul className="list">{answers.map((one) => <li key={one.id}><button onClick={() => go("work", homework.id, one.id)}><span className={"number" + (one.reply ? " done" : "")}>{one.reply ? <Check size={18} /> : <PenMark />}</span><span><b>{one.student}</b><small>{one.reply ? results[one.reply.result] : "Waiting for your feedback"}</small></span><ChevronRight size={18} /></button></li>)}</ul>
           : <p>Nothing opened yet. Students send you a file. Save it on this phone, then open it here.</p>}
-        <OpenWork notify={notify} onDone={(last) => { look(seen + 1); onOpened(last); }} />
+        <OpenWork notify={notify} onAnswer={noted} onDone={(last) => { look(seen + 1); onOpened(last); }} />
       </> : <Do key={homework.id} {...{ homework, update, notify }} />}
       <button className="quiet" onClick={() => ask("delete")}><Trash2 size={18} /> Delete homework</button>
       {asked && <GrownUp why={actions[asked][0]} onClose={() => ask(null)} onPass={() => { ask(null); actions[asked][1](); }} />}

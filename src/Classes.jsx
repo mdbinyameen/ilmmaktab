@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, CalendarPlus, ChevronRight, Copy, Pencil, Plus, Send, Trash2, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarPlus, ChevronRight, Copy, Pencil, Plus, Send, Trash2, UserRound, Video } from "lucide-react";
 import { calendar, cleanClass, joinLink, nextLessons, readInvite, readShared, shareText } from "./classes.js";
 import { cleanReply, readHomework, readReply, savedHomework, work } from "./homework.js";
 import { OpenWork, SetWork, Work, WorkList } from "./Homework.jsx";
 import Plans from "./Plans.jsx";
+import Students, { Lesson, MarkList, StudentList, useStudents } from "./Students.jsx";
+import { noteWork, ownerOf } from "./roster.js";
 import { allowOnTime, openMeeting, setReminders, shareFile, shareWords } from "./phone.js";
 import { Board, Choice, GrownUp } from "./ui.jsx";
 
@@ -68,7 +70,7 @@ function Paste({ onSave, onWork, onReply, homework, onClose }) {
   );
 }
 
-function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
+function Class({ item, homework, students, go, onEdit, onDelete, onClose, notify }) {
   const [now, tick] = useState(Date.now()), [asked, ask] = useState(null);
   useEffect(() => { const timer = setInterval(() => tick(Date.now()), 15000); return () => clearInterval(timer); }, []);
   const [next] = nextLessons(item, now), soon = next && next - now < 15 * 60000;
@@ -79,7 +81,7 @@ function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
     plan: ["Only the teacher chooses a course.", () => go("plan", item.id)],
     share: ["The message holds the meeting link and passcode. Send it only to this class.", () => run(() => shareWords(item.name, shareText(item)))],
     edit: ["Only a teacher or parent should change a class.", onEdit],
-    delete: [`This removes ${item.name} and its reminders from this phone. It cannot be undone.`, onDelete],
+    delete: [`This removes ${item.name} and its reminders from this phone. Its students stay under My students. It cannot be undone.`, onDelete],
   };
   return (
     <>
@@ -92,6 +94,12 @@ function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
         {item.meetingId && <p className="code"><span>Meeting ID<b>{spaced(item.meetingId)}</b></span><button aria-label="Copy meeting ID" onClick={() => copy(item.meetingId, "Meeting ID")}><Copy size={18} /></button></p>}
         {item.passcode && <p className="code"><span>Passcode<b>{item.passcode}</b></span><button aria-label="Copy passcode" onClick={() => copy(item.passcode, "Passcode")}><Copy size={18} /></button></p>}
       </Board>
+      {item.own && students && <>
+        <h2>Students</h2>
+        <MarkList item={item} students={students} go={go} />
+        <StudentList students={students} go={go} />
+        <button className="second" onClick={() => go("students", "new", item.id)}><Plus size={19} /> Add a student</button>
+      </>}
       {(item.own || !!homework.length) && <h2>Homework</h2>}
       {!!homework.length && <WorkList list={homework} go={go} />}
       {item.own && <button className="second" onClick={() => ask("plan")}><BookOpen size={19} /> Ready-made courses</button>}
@@ -109,8 +117,14 @@ function Class({ item, homework, go, onEdit, onDelete, onClose, notify }) {
 
 export default function Classes({ classes, setClasses, homework, setHomework, open, id, answerId, go }) {
   const [gate, ask] = useState(null), [message, notify] = useState(""), [trouble, setTrouble] = useState("");
-  const item = classes.find((one) => one.id === (["set", "plan"].includes(open) ? id : open)), task = open === "work" && homework.find((one) => one.id === id);
-  const [editing, edit] = useState(false);
+  const item = classes.find((one) => one.id === (["set", "plan", "lesson"].includes(open) ? id : open)), task = open === "work" && homework.find((one) => one.id === id);
+  const [editing, edit] = useState(false), { students, keep: keepStudents, remove: removeStudent, now: studentsNow } = useStudents(notify);
+  const mine = classes.filter(({ own }) => own);
+  // An answer that arrives or gets feedback is also written down under its student.
+  const noted = (answer, student = ownerOf(studentsNow(), answer)) => {
+    const others = studentsNow().filter((one) => one !== student && one.work.some((each) => each.answer === answer.id)).map((one) => ({ ...one, work: one.work.filter((each) => each.answer !== answer.id) }));
+    if (student || others.length) return keepStudents(...others, ...(student ? [noteWork(student, answer)] : []));
+  };
   async function store(list, asking) {
     if (!setClasses(list)) { notify("The phone has no room to save this class."); return; }
     try { setTrouble(await setReminders(list, asking)); } catch { setTrouble("failed"); }
@@ -126,11 +140,15 @@ export default function Classes({ classes, setClasses, homework, setHomework, op
   // An answer brings its homework along, so another teacher's phone can open it too.
   const opened = ({ homework: from, id: answer }) => { if (homework.some((one) => one.id === from.id) || keep([...homework, savedHomework({ ...from, own: true })])) go("work", from.id, answer); };
   let view;
-  if (task) view = <Work key={task.id} homework={task} {...{ answerId, go, notify }} back={() => go(classes.some((one) => one.id === task.classId) ? task.classId : null)} update={(next) => keep(homework.map((one) => (one.id === next.id ? next : one)))} remove={removeWork} onOpened={opened} />;
+  if (task) view = <Work key={task.id} homework={task} {...{ answerId, go, notify }} back={() => go(classes.some((one) => one.id === task.classId) ? task.classId : null)} update={(next) => keep(homework.map((one) => (one.id === next.id ? next : one)))} remove={removeWork} onOpened={opened} students={students || []} noted={noted} />;
   else if (open === "set" && item) view = <SetWork item={item} onSave={place} onClose={() => go(item.id)} />;
   else if (open === "plan" && item) view = <Plans item={item} at={answerId} homework={homework.filter((one) => one.own && one.classId === item.id)} go={go} onSave={place} />;
+  else if (["students", "lesson"].includes(open) && !students) view = <p role="status">Opening your students…</p>;
+  else if (open === "lesson" && item && (answerId === "extra" || Number(answerId))) view = <Lesson key={id + answerId} item={item} at={Number(answerId) || 0} students={students} keep={keepStudents} onClose={() => history.back()} />;
+  else if (open === "students") view = <Students classes={mine} homework={homework.filter(({ own }) => own)} {...{ students, id, go, notify }} part={answerId} keep={keepStudents} remove={removeStudent}
+    onClasses={(list) => { const back = list.map(cleanClass).filter((one) => one && !classes.some(({ id }) => id === one.id)); if (back.length) store([...classes, ...back], true); }} />;
   else if (editing && item) view = <Edit item={item} onSave={add} onClose={() => edit(false)} />;
-  else if (item) view = <Class item={item} homework={homework.filter((one) => one.classId === item.id)} go={go} notify={notify} onEdit={() => edit(true)} onClose={() => go(null)} onDelete={() => { store(classes.filter(({ id }) => id !== item.id)); go(null); }} />;
+  else if (item) view = <Class item={item} students={students?.filter(({ classId }) => classId === item.id)} homework={homework.filter((one) => one.classId === item.id)} go={go} notify={notify} onEdit={() => edit(true)} onClose={() => go(null)} onDelete={() => { store(classes.filter(({ id }) => id !== item.id)); go(null); }} />;
   else if (open === "new") view = <Edit item={blank()} onSave={add} onClose={() => go(null)} />;
   else if (open === "paste") view = <Paste onSave={add} onWork={place} homework={homework} onReply={(one, reply) => { if (keep(homework.map((each) => (each === one ? { ...one, reply: cleanReply(reply) } : each)))) go("work", one.id); }} onClose={() => go(null)} />;
   else {
@@ -140,10 +158,11 @@ export default function Classes({ classes, setClasses, homework, setHomework, op
         <h1>Classes</h1>
         {!list.length && <Board><b>No classes yet</b><p>A teacher or parent adds the Zoom meeting once. The phone then reminds you, and one tap opens the class.</p></Board>}
         <ul className="list">{list.map(([next, one]) => <li key={one.id}><button onClick={() => go(one.id)}><span className="number"><Video size={18} /></span><span><b>{one.name}</b><small>{next ? when(next) : "No more lessons"}</small></span><ChevronRight size={18} /></button></li>)}</ul>
+        {(!!mine.length || !!students?.length) && <button className="second" onClick={() => go("students")}><UserRound size={19} /> My students</button>}
         {!!homework.length && <><h2>Homework</h2><WorkList list={homework} go={go} /></>}
         <button className="main" onClick={() => ask("paste")}>Paste from teacher</button>
         <button className="second" onClick={() => ask("new")}>New class</button>
-        <OpenWork notify={notify} onDone={opened} />
+        <OpenWork notify={notify} onDone={opened} onAnswer={noted} />
         {!!list.length && trouble === "blocked" && <p role="alert">Reminders are off. Allow notifications for IlmMaktab in the phone's settings.</p>}
         {!!list.length && trouble === "late" && <p className="found">The phone may show reminders late. <button className="link" onClick={() => allowOnTime().then(() => store(classes))}>Allow on-time reminders</button></p>}
         {!!list.length && trouble === "failed" && <p role="alert">The reminders could not be set. Close IlmMaktab and open it again.</p>}

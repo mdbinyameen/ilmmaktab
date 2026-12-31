@@ -4,7 +4,7 @@ export default function About() {
   return (
     <article>
       <h1>About IlmMaktab</h1>
-      <p>Part of the IlmShelf family. This is an early version, 0.3.0.</p>
+      <p>Part of the IlmShelf family. This is an early version, 0.5.0.</p>
       <h3>What has been checked</h3>
       <ul>
         <li>All 571 ayahs in the app match QuranEnc exactly. Their letters and vowels also match Tanzil.</li>
@@ -27,7 +27,7 @@ export default function About() {
       </ul>
       <TouchChoice />
       <h3>Privacy</h3>
-      <p>There are no accounts, ads or tracking, and IlmMaktab has no server. Progress, classes, homework and passcodes stay on this phone. A recording made while memorising is kept only while its page is open. Homework recordings and writing stay on the phone until you delete the homework. They leave it only when a grown-up sends them, and then a copy is in the app you sent them with and on the teacher's phone. A link to a class recording opens on Zoom, Google Drive or YouTube. Those sites and Google Meet have their own rules and ages, so a parent should set them up.</p>
+      <p>There are no accounts, ads or tracking, and IlmMaktab has no server. Progress, classes, homework and passcodes stay on this phone. So do a teacher's students, with their attendance, marks, notes and payments, until the teacher deletes them or saves a copy somewhere else. A recording made while memorising is kept only while its page is open. Homework recordings and writing stay on the phone until you delete the homework. They leave it only when a grown-up sends them, and then a copy is in the app you sent them with and on the teacher's phone. A link to a class recording opens on Zoom, Google Drive or YouTube. Those sites and Google Meet have their own rules and ages, so a parent should set them up.</p>
     </article>
   );
 }
