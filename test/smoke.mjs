@@ -63,6 +63,8 @@ try {
   await page.goto(`${url}#memorise/114/0`); await button("Book view").click(); await page.locator('.paperFlow h2').getByText('An-Nas').waitFor(); await page.waitForTimeout(400); await shot("book");
   await page.keyboard.press("PageUp"); await page.waitForTimeout(600); await page.goBack(); await page.goBack().catch(() => {}); await page.goto(`${url}#memorise`); await button("Book view").click(); await page.locator(".paperHead").getByText("Al-Falaq").waitFor(); await button("Close book").click(); await page.getByRole("heading", { name: "Memorise" }).waitFor();
   await page.goto(`${url}#about`); await page.getByText("What has not been checked").waitFor(); await fits("about");
+  await page.getByRole("link", { name: "Read the full privacy policy" }).click(); await page.getByRole("heading", { name: /Privacy Policy/ }).waitFor(); await fits("privacy");
+  await page.getByRole("link", { name: /^Return to/ }).click(); await page.getByText("What has not been checked").waitFor();
   assert.deepEqual(errors, []); assert.deepEqual(outside, []);
   console.log("PASS");
 } catch (error) { await shot("failure"); console.error(errors); throw error; } finally { await browser.close(); await server.close(); }

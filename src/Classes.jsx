@@ -4,8 +4,10 @@ import { calendar, cleanClass, joinLink, nextLessons, readInvite, readShared, sh
 import { cleanReply, readHomework, readReply, savedHomework, work } from "./homework.js";
 import { OpenWork, SetWork, Work, WorkList } from "./Homework.jsx";
 import Plans from "./Plans.jsx";
-import Students, { Lesson, MarkList, StudentList, useStudents } from "./Students.jsx";
+import Students, { Lesson, MarkList, StudentList } from "./Students.jsx";
+import { drop } from "./merge.js";
 import { noteWork, ownerOf } from "./roster.js";
+import { countPage } from "./usage.jsx";
 import { allowOnTime, openMeeting, setReminders, shareFile, shareWords } from "./phone.js";
 import { Board, Choice, GrownUp } from "./ui.jsx";
 
@@ -115,14 +117,16 @@ function Class({ item, homework, students, go, onEdit, onDelete, onClose, notify
   );
 }
 
-export default function Classes({ classes, setClasses, homework, setHomework, open, id, answerId, go }) {
+export default function Classes({ classes, setClasses, homework, setHomework, roster, sync, open, id, answerId, go }) {
   const [gate, ask] = useState(null), [message, notify] = useState(""), [trouble, setTrouble] = useState("");
   const item = classes.find((one) => one.id === (["set", "plan", "lesson"].includes(open) ? id : open)), task = open === "work" && homework.find((one) => one.id === id);
-  const [editing, edit] = useState(false), { students, keep: keepStudents, remove: removeStudent, now: studentsNow } = useStudents(notify);
+  const [editing, edit] = useState(false), { students, failed, remove: removeStudent, now: studentsNow } = roster;
+  const keepStudents = async (...list) => (await roster.keep(...list)) || (notify("The phone has no room to save this."), false);
+  useEffect(() => countPage(open), [open]);
   const mine = classes.filter(({ own }) => own);
   // An answer that arrives or gets feedback is also written down under its student.
   const noted = (answer, student = ownerOf(studentsNow(), answer)) => {
-    const others = studentsNow().filter((one) => one !== student && one.work.some((each) => each.answer === answer.id)).map((one) => ({ ...one, work: one.work.filter((each) => each.answer !== answer.id) }));
+    const others = studentsNow().filter((one) => one !== student && one.work.some((each) => each.answer === answer.id)).map((one) => one.work.filter((each) => each.answer === answer.id).reduce((left, each) => drop(left, "work", each.homework), one));
     if (student || others.length) return keepStudents(...others, ...(student ? [noteWork(student, answer)] : []));
   };
   async function store(list, asking) {
@@ -143,9 +147,9 @@ export default function Classes({ classes, setClasses, homework, setHomework, op
   if (task) view = <Work key={task.id} homework={task} {...{ answerId, go, notify }} back={() => go(classes.some((one) => one.id === task.classId) ? task.classId : null)} update={(next) => keep(homework.map((one) => (one.id === next.id ? next : one)))} remove={removeWork} onOpened={opened} students={students || []} noted={noted} />;
   else if (open === "set" && item) view = <SetWork item={item} onSave={place} onClose={() => go(item.id)} />;
   else if (open === "plan" && item) view = <Plans item={item} at={answerId} homework={homework.filter((one) => one.own && one.classId === item.id)} go={go} onSave={place} />;
-  else if (["students", "lesson"].includes(open) && !students) view = <p role="status">Opening your students…</p>;
+  else if (["students", "lesson"].includes(open) && !students) view = <p role={failed ? "alert" : "status"}>{failed ? "The students could not be opened. Close IlmMaktab and open it again." : "Opening your students…"}</p>;
   else if (open === "lesson" && item && (answerId === "extra" || Number(answerId))) view = <Lesson key={id + answerId} item={item} at={Number(answerId) || 0} students={students} keep={keepStudents} onClose={() => history.back()} />;
-  else if (open === "students") view = <Students classes={mine} homework={homework.filter(({ own }) => own)} {...{ students, id, go, notify }} part={answerId} keep={keepStudents} remove={removeStudent}
+  else if (open === "students") view = <Students classes={mine} homework={homework.filter(({ own }) => own)} {...{ students, id, go, notify }} part={answerId} sync={sync} keep={keepStudents} remove={removeStudent}
     onClasses={(list) => { const back = list.map(cleanClass).filter((one) => one && !classes.some(({ id }) => id === one.id)); if (back.length) store([...classes, ...back], true); }} />;
   else if (editing && item) view = <Edit item={item} onSave={add} onClose={() => edit(false)} />;
   else if (item) view = <Class item={item} students={students?.filter(({ classId }) => classId === item.id)} homework={homework.filter((one) => one.classId === item.id)} go={go} notify={notify} onEdit={() => edit(true)} onClose={() => go(null)} onDelete={() => { store(classes.filter(({ id }) => id !== item.id)); go(null); }} />;

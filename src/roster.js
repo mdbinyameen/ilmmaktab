@@ -4,6 +4,7 @@ import { nextLessons } from "./classes.js";
 const line = (value, length) => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, length) : "");
 const known = (id) => (typeof id === "string" && /^[\w-]{8,40}$/.test(id) ? id : "");
 const whole = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
+const time = (value) => (whole(value, 0, 1e14) ? value : 0);
 const isDay = (text) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text));
 const isMonth = (text) => /^\d{4}-(0[1-9]|1[0-2])$/.test(text);
 const MOST = 1e9; // in hundredths
@@ -24,12 +25,14 @@ export const monthOf = (ms) => dayOf(ms).slice(0, 7);
 export function cleanStudent(value) {
   if (!value || typeof value !== "object") return null;
   const student = {
+    // `t` is when a record last changed, and `gone` when one was deleted. merge.js uses them.
+    t: time(value.t), gone: Object.fromEntries(Object.entries(value.gone && typeof value.gone === "object" ? value.gone : {}).filter(([key, t]) => key.length < 80 && time(t))),
     id: known(value.id), classId: known(value.classId), name: line(value.name, 60), since: whole(value.since, 0, 1e14) ? value.since : 0,
     per: ["month", "lesson"].includes(value.per) ? value.per : "", fee: whole(value.fee, 0, MOST) ? value.fee : 0, currency: currencies.includes(value.currency) ? value.currency : "GBP", from: isMonth(value.from) ? value.from : "",
-    lessons: list(value.lessons, ({ at, classId, status, rating, note, fee }) => (whole(at, 0, 1e14) && Object.hasOwn(attended, status) ? { at, classId: known(classId), status, rating: whole(rating, 1, 4) ? rating : 0, note: line(note, 300), fee: whole(fee, 0, MOST) ? fee : 0 } : null)),
-    work: list(value.work, ({ homework, answer, title, sent, result }) => (known(homework) ? { homework, answer: known(answer), title: line(title, 80), sent: whole(sent, 0, 1e14) ? sent : 0, result: ["good", "again"].includes(result) ? result : "" } : null)),
-    dues: list(value.dues, ({ month, amount }) => (isMonth(month) && whole(amount, 0, MOST) ? { month, amount } : null)),
-    payments: list(value.payments, ({ id, date, amount, note }) => (known(id) && isDay(date) && whole(amount, 1, MOST) ? { id, date, amount, note: line(note, 80) } : null)),
+    lessons: list(value.lessons, ({ t, at, classId, status, rating, note, fee }) => (whole(at, 0, 1e14) && Object.hasOwn(attended, status) ? { t: time(t), at, classId: known(classId), status, rating: whole(rating, 1, 4) ? rating : 0, note: line(note, 300), fee: whole(fee, 0, MOST) ? fee : 0 } : null)),
+    work: list(value.work, ({ t, homework, answer, title, sent, result }) => (known(homework) ? { t: time(t), homework, answer: known(answer), title: line(title, 80), sent: whole(sent, 0, 1e14) ? sent : 0, result: ["good", "again"].includes(result) ? result : "" } : null)),
+    dues: list(value.dues, ({ t, month, amount }) => (isMonth(month) && whole(amount, 0, MOST) ? { t: time(t), month, amount } : null)),
+    payments: list(value.payments, ({ t, id, date, amount, note }) => (known(id) && isDay(date) && whole(amount, 1, MOST) ? { t: time(t), id, date, amount, note: line(note, 80) } : null)),
   };
   return student.id && student.name ? student : null;
 }
@@ -41,13 +44,14 @@ export function readMoney(text) {
 }
 export const money = (amount, currency) => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount / 100);
 
-/** Adds the monthly fee for each month that has begun. Each month keeps the fee of its time, so a new fee never changes the past. */
+/** Adds the monthly fee for each month that has begun. Each month keeps the fee of its time, so a new fee never changes the past.
+ * `t` is 1, so a month the teacher changed on another phone always wins over one that was added by itself. */
 export function withDues(student, now = Date.now()) {
   if (student.per !== "month" || !student.fee || !student.from) return student;
   const had = new Set(student.dues.map(({ month }) => month)), added = [], last = monthOf(now);
   let [year, month] = student.from.split("-").map(Number);
   for (let key = student.from; key <= last && added.length < 240; key = `${year}-${String(month).padStart(2, "0")}`) {
-    if (!had.has(key)) added.push({ month: key, amount: student.fee });
+    if (!had.has(key)) added.push({ t: 1, month: key, amount: student.fee });
     if (++month > 12) { month = 1; year++; }
   }
   return added.length ? { ...student, dues: [...student.dues, ...added] } : student;
