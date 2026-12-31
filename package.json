@@ -1,15 +1,15 @@
 {
   "name": "ilmmaktab",
-  "version": "0.3.0",
+  "version": "0.6.0",
   "private": true,
-  "description": "Qaida, Tajweed, Quranic Arabic, memorising and class reminders for children, offline and without accounts",
+  "description": "Qaida, Tajweed, Quranic Arabic, memorising and class reminders for children, offline, with optional Google sync",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "test": "node --test test/*.test.js",
     "build": "npm test && vite build",
-    "smoke": "node test/smoke.mjs && node test/homework-smoke.mjs"
+    "smoke": "node test/smoke.mjs && node test/homework-smoke.mjs && node test/students-smoke.mjs && node test/sync-smoke.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.1",

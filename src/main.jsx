@@ -7,17 +7,20 @@ import "./style.css";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BookOpen, Brain, Info, Video } from "lucide-react";
+import { watchTouch } from "./shelf/haptics.js";
 import Steps, { stepCount } from "./Steps.jsx";
 import Course from "./Course.jsx";
 import Memorise from "./Memorise.jsx";
 import Classes from "./Classes.jsx";
 import About from "./About.jsx";
+import { useStudents } from "./Students.jsx";
+import { useSync } from "./Sync.jsx";
 import { lessons } from "./lessons/course.js";
 import { cleanClass, nextLessons } from "./classes.js";
 import { savedHomework } from "./homework.js";
 import { WorkList } from "./Homework.jsx";
 import { load, save, useSaved } from "./store.js";
-import { clearSent, onReminder } from "./phone.js";
+import { clearSent, onReminder, setReminders } from "./phone.js";
 import { quranMarks } from "./quran-marks.js";
 import { Frame, Sky } from "./shelf/Frame.jsx";
 import { PaperBook } from "./shelf/PaperReader.jsx";
@@ -64,6 +67,7 @@ function App() {
   const [kept, setHomework] = useSaved("homework", []);
   const homework = kept.map(savedHomework).filter(Boolean);
   const classes = saved.map(cleanClass).filter(Boolean);
+  const roster = useStudents(), sync = useSync(roster, saved, kept, { classes: (list) => { setClasses(list); setReminders(list.map(cleanClass).filter(Boolean), false).catch(() => {}); }, homework: setHomework });
   useEffect(() => {
     const change = () => { set(read()); document.querySelector("main").scrollTop = 0; };
     addEventListener("hashchange", change);
@@ -78,11 +82,12 @@ function App() {
     <Frame name="IlmMaktab" label="Main" home={tab === "learn" && !first} tabs={tabs} chosen={Math.max(0, tabs.findIndex(([id]) => id === here))} go={(id) => visit(id)}>
         {tab === "memorise" ? <Memorise surah={Number(first)} ayah={at || 0} go={(surah, ayah) => visit("memorise", surah, ayah)} read={(surah, ayah) => visit("book", surah, ayah)} />
           : tab === "book" ? <Book surah={Number(first)} ayah={at || 0} />
-          : tab === "classes" ? <Classes classes={classes} setClasses={setClasses} homework={homework} setHomework={setHomework} open={first} id={second} answerId={third} go={(...parts) => visit("classes", ...parts)} />
-          : tab === "about" ? <About />
+          : tab === "classes" ? <Classes classes={classes} setClasses={setClasses} homework={homework} setHomework={setHomework} roster={roster} sync={sync} open={first} id={second} answerId={third} go={(...parts) => visit("classes", ...parts)} />
+          : tab === "about" ? <About sync={sync} />
           : first === "qaida" || first === "tajweed" ? <Steps key={first} kind={first} at={at} go={go} />
           : first === "arabic" ? <Course at={at} go={go} /> : <Home classes={classes} homework={homework} />}
     </Frame>
   );
 }
+watchTouch();
 createRoot(document.getElementById("root")).render(<App />);

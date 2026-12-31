@@ -9,7 +9,7 @@ export function Sky({ name, greeting, title, tools, children }) {
   return (
     <>
       <i className="skyTop" aria-hidden="true" />
-      <header className="sky"><div className="skyBar"><img src="icon.svg" alt="" /><b>{name}</b>{tools}</div><p>{greeting}</p><h1>{title}</h1>{children}</header>
+      <header className="sky"><div className="skyBar"><img src="icon.png" alt="" /><b>{name}</b>{tools}</div><p>{greeting}</p><h1>{title}</h1>{children}</header>
     </>
   );
 }
@@ -17,7 +17,7 @@ export function Sky({ name, greeting, title, tools, children }) {
 export function Frame({ name, home, tools, tabs, chosen, go, label, children }) {
   return (
     <>
-      {!home && <div className="topBar"><img src="icon.svg" alt="" /><b>{name}</b>{tools}</div>}
+      {!home && <div className="topBar"><img src="icon.png" alt="" /><b>{name}</b>{tools}</div>}
       <main className={home ? "home" : ""}>{children}</main>
       <GlassBar as="nav" aria-label={label} chosen={chosen} onSlide={(i) => go(tabs[i][0])}>
         {tabs.map(([id, text, Icon], i) => <button key={id} aria-current={i === chosen ? "page" : undefined} onClick={() => go(id)}><Icon size={22} />{text}</button>)}
