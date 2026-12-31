@@ -28,6 +28,7 @@ IlmShelf (library, prayer times, watch), IlmMaktab (children and teachers) and I
 | --- | --- |
 | Lessons | `src/lessons/`, `src/Steps.jsx`, `src/Course.jsx`, ready-made courses in `src/plans.js` |
 | Classes and reminders | `src/classes.js`, `src/Classes.jsx` |
+| Listening (trial) | `src/Listen.jsx`, `src/listen-core.js`, `src/listen-worker.js`, measured with `tools/listen-try.mjs` |
 | Homework, writing, recordings | `src/homework.js`, `src/Homework.jsx`, `src/WritingPad.jsx`, `src/Voice.jsx` |
 | Students, attendance, payments | `src/roster.js`, `src/Students.jsx` |
 | Google sync | `src/merge.js`, `src/drive.js`, `src/Sync.jsx`, `GoogleDrive.java` |

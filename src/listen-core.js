@@ -130,6 +130,9 @@ export function patterns([script, parts]) {
     if (rule.less) mistake([[sign, 1, count - 1]], rule.less);
     if (rule.nun) mistake([[signAt["ن"], 1, 2], [sign, 1, count]], rule.nun);
   }
+  // A short vowel at the end that is drawn out. It only explains a refusal: the model often hears a good short vowel as a little long.
+  const long = { "َ": "ا", "ِ": "ۦ", "ُ": "ۥ" }[script.at(-1)];
+  if (long) wrong.push({ rule: "ending", hint: true, advice: "Keep the last vowel short.", pattern: [...list, [signAt[long], 1, 9]] });
   return { right: list, wrong };
 }
 
@@ -144,12 +147,23 @@ export function judge(heard, readings, limit = LIMIT) {
       const all = patterns(reading);
       if (!all) continue;
       const right = score(logs, frames, all.right), far = free - right;
-      let advice = "", worst = right;
-      for (const one of all.wrong) { const value = score(logs, frames, one.pattern); if (value > worst) { worst = value; advice = one.advice; } }
+      let advice = "", worst = right, missed = false;
+      for (const one of all.wrong) { const value = score(logs, frames, one.pattern); if (value > right && !one.hint) missed = true; if (value > worst) { worst = value; advice = one.advice; } }
       // A mistake that fits no better than the correct reading fits is only noise when the whole sound is far from both.
-      const result = { ok: !advice && far <= limit, advice: free - worst <= limit * 2 ? advice : "", far };
+      const result = { ok: !missed && far <= limit, advice: free - worst <= limit * 2 ? advice : "", far };
       if (!best || Number(result.ok) > Number(best.ok) || (result.ok === best.ok && far < best.far)) best = result;
     }
   }
   return best || { ok: false, advice: "", far: Infinity };
+}
+/** Listens to a recording at one loudness, first as it is, then as a higher voice. `run(bands, frames)` asks the model and gives { logs, frames }. */
+export async function listen(sound, readings, run) {
+  const picture = spectrum(sound), heard = [];
+  let result;
+  for (const scale of [1, 1.15, 1.3]) {
+    heard.push(await run(bands(picture, scale), picture.frames));
+    result = judge(heard, readings);
+    if (result.ok) break;
+  }
+  return result;
 }

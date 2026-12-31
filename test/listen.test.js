@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import scripts from "../src/data/listen.json" with { type: "json" };
-import { judge, level, patterns, signCount } from "../src/listen-core.js";
+import { judge, level, listen, patterns, signCount } from "../src/listen-core.js";
 import { candidates, practice } from "../src/listen-items.js";
 import { agrees } from "../tools/listen-check.mjs";
 
@@ -29,7 +29,14 @@ test("a clear correct reading matches, and each usual mistake is refused with ad
       seen.add(rule);
     }
   }
-  assert.equal(seen.size, 14);
+  assert.equal(seen.size, 15);
+});
+test("it listens again as a higher voice only when the first listen does not match", async () => {
+  const readings = scripts["لَكَ"], [right] = voice(patterns(readings[0]).right), [wrong] = voice(patterns(scripts["عَلِمَ"][0]).right);
+  for (const [answers, ok, asked] of [[[right], true, 1], [[wrong, wrong, right], true, 3], [[wrong, wrong, wrong], false, 3]]) {
+    let at = 0;
+    assert.equal((await listen(new Float32Array(16000), readings, () => answers[at++])).ok, ok); assert.equal(at, asked);
+  }
 });
 test("another word, a changed vowel and silence do not match", () => {
   const [first, second] = [all[0], all[5]];
