@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { BookOpenText, ArrowLeft, Bookmark, List, ZoomIn, ZoomOut } from "lucide-react";
+import { feel } from "./haptics.js";
 import { split } from "./paper-chunks.js";
 import { foldLeaf } from "./page-turn.js";
 import { coverSystemBars, useAwake } from "./screen.js";
@@ -106,7 +107,9 @@ function Shell({ title, rtl, room, settings, change, turn, busy, close, where, s
     try {
       const mode = still() ? "None" : style, before = mode === "None" ? null : copy();
       if (before) put(before, "paperOver", {});
-      if (await turn(delta) === false || !before) return;
+      if (await turn(delta) === false) return;
+      feel("tick");
+      if (!before) return;
       // In a book read from right to left the next leaf comes from the other side.
       const forward = rtl ? -delta : delta;
       if (mode === "E-ink") {

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ArrowLeft, Check, ChevronRight } from "lucide-react";
+import { feel } from "./shelf/haptics.js";
 import { afterMim, afterNun, alphabet, questions, tajweed } from "./lessons/tajweed.js";
 import { qaida } from "./lessons/qaida.js";
 import { lessonUrdu } from "./lessons/urdu.js";
@@ -68,7 +69,7 @@ function RuleQuiz() {
     <>
       <T as="small" values={[at + 1, list.length]}>Question %1 of %2</T>
       <Board><Marked text={ar} /><small>{surah}:{ayah}</small></Board>
-      <div className="answers">{options.map((option) => <button key={option} disabled={!!picked} className={!picked ? "" : option === answer ? "right" : option === picked ? "wrong" : ""} onClick={() => { pick(option); if (option === answer) setRight(right + 1); }}><T>{option}</T></button>)}</div>
+      <div className="answers">{options.map((option) => <button key={option} disabled={!!picked} className={!picked ? "" : option === answer ? "right" : option === picked ? "wrong" : ""} onClick={() => { feel(option === answer ? "done" : "tap"); pick(option); if (option === answer) setRight(right + 1); }}><T>{option}</T></button>)}</div>
       <div role="status">{picked && (picked === answer ? <T as="p">Correct</T> : <T as="p" values={[answer]}>This is %1.</T>)}</div>
       {picked && <button className="main" onClick={() => { setAt(at + 1); pick(null); }}><T>Next question</T></button>}
     </>

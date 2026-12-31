@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ArrowLeft, Check, ChevronRight } from "lucide-react";
+import { feel } from "./shelf/haptics.js";
 import { lessons, schedule } from "./lessons/course.js";
 import { useSaved } from "./store.js";
 import { Arabic, Bar, Board, mix, Mixed } from "./ui.jsx";
@@ -21,7 +22,7 @@ function Quiz({ items, onWord, children }) {
     <>
       <Bar label="Questions" value={at} of={items.length} />
       <Board><p className={isArabic(prompt) ? "big" : ""} dir="auto"><Text>{prompt}</Text></p></Board>
-      <div className="answers">{options.map((option) => <button key={option} disabled={picked !== null} className={picked === null ? "" : option === answer ? "right" : option === picked ? "wrong" : ""} onClick={() => { pick(option); if (word) onWord(word, option === answer); if (option === answer) add(score + 1); }}><Text>{option}</Text></button>)}</div>
+      <div className="answers">{options.map((option) => <button key={option} disabled={picked !== null} className={picked === null ? "" : option === answer ? "right" : option === picked ? "wrong" : ""} onClick={() => { feel(option === answer ? "done" : "tap"); pick(option); if (word) onWord(word, option === answer); if (option === answer) add(score + 1); }}><Text>{option}</Text></button>)}</div>
       <div role="status">{picked !== null && <p>{picked === answer ? "Correct" : <>The answer is <Text>{answer}</Text></>}</p>}</div>
       {picked !== null && <button className="main" onClick={() => { pick(null); move(at + 1); }}>Next</button>}
     </>

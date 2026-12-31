@@ -57,3 +57,7 @@ p > [lang="ar"], small > [lang="ar"], bdi > [lang="ar"] { font-size: 1.25em; lin
 .nib { font-size: 20px; } body { font-family: "Figtree Variable", Amiri, sans-serif; }
 .voice { margin: 18px 0; padding: 14px 16px; display: grid; gap: 8px; border-radius: 18px; background: var(--soft); } .voice audio { width: 100%; } .voice .recorder { margin: 0; } .voice > button { justify-content: start; padding-inline: 0; color: var(--green); font-weight: 600; } .voice label { margin: 0; }
 [hidden] { display: none; }
+.facts { margin: 14px 0; } .facts dt { font-size: 1.25rem; font-weight: 650; }
+.marks { display: flex; align-items: end; gap: 5px; height: 56px; margin: 14px 0; } .marks i { flex: 0 1 26px; border-radius: 5px 5px 2px 2px; background: var(--green); }
+.ledger { list-style: none; margin: 18px 0 0; padding: 0; } .ledger li, .list .old { display: flex; align-items: center; justify-content: space-between; min-height: 60px; padding: 8px 2px; border-top: 1px solid var(--line); } .ledger li > span, .list .old { display: grid; } .ledger .paid b { color: var(--green); }
+.week h3, section > h3 { margin: 16px 0 0; } .week { margin-top: 4px; } .week button > b { min-width: 74px; } .form fieldset { margin-block: 16px; padding-block: 8px; } .form .glassTabs { margin-block: 6px 14px; }

@@ -106,6 +106,11 @@ async function run(mode, action) {
 export const work = {
   get: (key) => run("readonly", (store) => store.get(key)),
   put: (key, value) => run("readwrite", (store) => store.put(value, key)),
+  /** Saves all of them or none. */
+  putAll: (list) => run("readwrite", (store) => { for (const [key, value] of list) store.put(value, key); return {}; }),
+  /** Every student and deletion time, in one step. */
+  replaceStudents: (list, gone) => run("readwrite", (store) => { store.delete(IDBKeyRange.bound("student/", "student/\uffff")); for (const one of list) store.put(one, "student/" + one.id); return store.put(gone, "gone-students"); }),
+  students: () => run("readonly", (store) => store.getAll(IDBKeyRange.bound("student/", "student/\uffff"))),
   remove: (key) => run("readwrite", (store) => store.delete(key)),
   /** Every answer to one homework, newest first. */
   answers: async (id) => (await run("readonly", (store) => store.getAll(IDBKeyRange.bound(`answer/${id}/`, `answer/${id}/\uffff`)))).sort((a, b) => b.sent - a.sent),
