@@ -5,6 +5,9 @@ import { nextLessons } from "./classes.js";
 import { largestFile, results, work } from "./homework.js";
 import { shareFile } from "./phone.js";
 import { attended, cleanStudent, copyFile, currencies, dayOf, markLesson, money, monthOf, owed, progress, readCopy, readings, readMoney, timetable, toMark, totals, withDues } from "./roster.js";
+import { changed, drop, mergeStudent, stamp } from "./merge.js";
+import { SyncChoice } from "./Sync.jsx";
+import { UsageChoice } from "./usage.jsx";
 import { Board, Choice, GrownUp } from "./ui.jsx";
 
 const when = (at) => new Date(at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -14,29 +17,39 @@ const monthName = (month) => new Date(month + "-15T12:00").toLocaleDateString(un
 const balance = (student) => { const due = owed(student); return due > 0 ? money(due, student.currency) + " to pay" : due < 0 ? money(-due, student.currency) + " paid ahead" : ""; };
 const Row = ({ title, about, mark, onClick }) => <li><button onClick={onClick}><span className={"number" + (mark === true ? " done" : "")}>{mark === true ? <Check size={18} /> : mark || <UserRound size={18} />}</span><span><b dir="auto">{title}</b><small>{about}</small></span><ChevronRight size={18} /></button></li>;
 
-/** Every student on this phone. Null until they are read. `keep` saves some of them, and answers false if the phone could not. */
-export function useStudents(notify) {
-  const [students, show] = useState(null), latest = useRef(null);
-  // Several files can arrive before the page is drawn again, so each change starts from the newest list.
-  const set = (list) => { latest.current = list; show(list); };
+const sorted = (list) => [...list].sort((a, b) => a.name.localeCompare(b.name));
+/** Every student on this phone. Null until they are read, and `failed` if they cannot be. `keep` saves some of them, and answers false if the phone could not. */
+export function useStudents() {
+  const [students, show] = useState(null), [failed, fail] = useState(false), latest = useRef(null), gone = useRef({});
+  // Several files or another phone can change the list before the page is drawn again, so each change starts from the newest one.
+  const set = (list) => { latest.current = sorted(list); show(latest.current); };
   useEffect(() => {
     let active = true;
-    work.students().then(async (found) => {
-      const list = found.map(cleanStudent).filter(Boolean), ready = list.map((student) => withDues(student));
-      for (const [i, student] of ready.entries()) if (student !== list[i]) await work.put("student/" + student.id, student);
-      if (active) set(sorted(ready));
-    }).catch(() => active && notify("The students could not be opened. Close IlmMaktab and open it again."));
+    Promise.all([work.students(), work.get("gone-students")]).then(([found, deleted]) => { if (active) { gone.current = deleted || {}; set(found.map(cleanStudent).filter(Boolean).map((student) => withDues(student))); } }).catch(() => active && fail(true));
     return () => { active = false; };
   }, []);
-  const sorted = (list) => list.sort((a, b) => a.name.localeCompare(b.name));
-  async function keep(...changed) {
-    const ready = changed.map((student) => withDues(cleanStudent(student)));
-    try { await work.putAll(ready.map((student) => ["student/" + student.id, student])); } catch { notify("The phone has no room to save this."); return false; }
-    set(sorted([...(latest.current || []).filter(({ id }) => !ready.some((one) => one.id === id)), ...ready]));
+  async function keep(...changes) {
+    const now = Date.now(), ready = changes.map((change) => {
+      const next = stamp(withDues(cleanStudent(change), now), now, gone.current[change.id]), had = latest.current.find(({ id }) => id === change.id);
+      return had ? mergeStudent(had, next) : next;
+    });
+    try { await work.putAll(ready.map((student) => ["student/" + student.id, student])); } catch { return false; }
+    // Google may have brought something in the meantime.
+    set([...latest.current.filter(({ id }) => !ready.some((one) => one.id === id)), ...ready.map((one) => { const had = latest.current.find(({ id }) => id === one.id); return had ? mergeStudent(had, one) : one; })]);
     return true;
   }
-  const remove = (id) => work.remove("student/" + id).then(() => set(latest.current.filter((one) => one.id !== id)));
-  return { students, keep, remove, now: () => latest.current || [] };
+  async function remove(id) {
+    const next = { ...gone.current, [id]: Math.max(Date.now(), changed(latest.current.find((one) => one.id === id))) }, list = latest.current.filter((one) => one.id !== id);
+    await work.replaceStudents(list, next);
+    gone.current = next; set(list);
+  }
+  async function replace(list, deleted) {
+    const ready = list.map((student) => withDues(student));
+    if (JSON.stringify(sorted(ready)) !== JSON.stringify(latest.current)) set(ready);
+    gone.current = deleted;
+    try { await work.replaceStudents(ready, deleted); return true; } catch { return false; }
+  }
+  return { students, failed, keep, remove, replace, ready: () => latest.current !== null, now: () => latest.current || [], gone: () => gone.current };
 }
 
 export const StudentList = ({ students, go }) => <ul className="list">{students.map((student) => {
@@ -101,7 +114,7 @@ function Edit({ student, classes, onSave, onClose }) {
     if (!form.name.trim()) return setError("Write the student's name.");
     if (form.per && !fee) return setError("Write the fee as a number, such as 25 or 12.50.");
     // A monthly fee that starts again never charges for the months between.
-    onSave({ ...student, ...form, fee: form.per ? fee : 0, from: form.per !== "month" ? "" : student.per === "month" && student.from <= form.from ? student.from : form.from });
+    onSave({ ...student, ...form, t: 0, fee: form.per ? fee : 0, from: form.per !== "month" ? "" : student.per === "month" && student.from <= form.from ? student.from : form.from });
   }
   return (
     <form className="form" onSubmit={submit}>
@@ -127,9 +140,9 @@ function Payments({ student, keep }) {
   const blank = () => ({ amount: "", date: dayOf(Date.now()), note: "" }), [form, set] = useState(null), [error, setError] = useState(""), [asked, ask] = useState(null);
   const field = (key) => ({ value: form[key], onChange: ({ target }) => set({ ...form, [key]: target.value }) }), show = (amount) => money(amount, student.currency), due = owed(student);
   const rows = [
-    ...student.dues.map(({ month, amount }) => ({ key: month, day: month + "-01", title: monthName(month), text: amount ? show(amount) : "Not charged", stop: amount && { why: `This removes the charge for ${monthName(month)}.`, next: { dues: student.dues.map((one) => (one.month === month ? { month, amount: 0 } : one)) } } })),
+    ...student.dues.map(({ month, amount }) => ({ key: month, day: month + "-01", title: monthName(month), text: amount ? show(amount) : "Not charged", stop: amount && { why: `This removes the charge for ${monthName(month)}.`, next: () => ({ ...student, dues: student.dues.map((one) => (one.month === month ? { month, amount: 0 } : one)) }) } })),
     ...student.lessons.filter(({ fee }) => fee).map(({ at, fee }) => ({ key: at, day: dayOf(at), title: "Lesson, " + date(dayOf(at)), text: show(fee) })),
-    ...student.payments.map(({ id, date: day, amount, note }) => ({ key: id, day, paid: true, title: "Paid, " + date(day), text: show(amount) + (note && ", " + note), stop: { why: `This deletes the payment of ${show(amount)}. It cannot be undone.`, next: { payments: student.payments.filter((one) => one.id !== id) } } })),
+    ...student.payments.map(({ id, date: day, amount, note }) => ({ key: id, day, paid: true, title: "Paid, " + date(day), text: show(amount) + (note && ", " + note), stop: { why: `This deletes the payment of ${show(amount)}. It cannot be undone.`, next: () => drop(student, "payments", id) } })),
   ].sort((a, b) => b.day.localeCompare(a.day));
   async function save(event) {
     event.preventDefault();
@@ -148,7 +161,7 @@ function Payments({ student, keep }) {
       </form> : <button className="main" onClick={() => set({ ...blank(), amount: due > 0 ? (due / 100).toFixed(2) : "" })}><Plus size={19} /> Record a payment</button>}
       <ul className="ledger">{rows.map(({ key, title, text, paid, stop }) => <li key={key} className={paid ? "paid" : ""}><span><b>{title}</b><small>{text}</small></span>{stop && <button aria-label={(paid ? "Delete: " : "Do not charge: ") + title} onClick={() => ask(stop)}><Trash2 size={18} /></button>}</li>)}</ul>
       <p className="note">This is only your own record. IlmMaktab does not take or send money, and nobody else sees these amounts.</p>
-      {asked && <GrownUp why={asked.why} onClose={() => ask(null)} onPass={() => { ask(null); keep({ ...student, ...asked.next }); }} />}
+      {asked && <GrownUp why={asked.why} onClose={() => ask(null)} onPass={() => { ask(null); keep(asked.next()); }} />}
     </>
   );
 }
@@ -189,7 +202,7 @@ function Student({ student, item, homework, keep, remove, go, notify }) {
 }
 
 /** Everything about a teacher's students: the week, the list, one student, and a copy for a new phone. */
-export default function Students({ classes, students, keep, remove, homework, id, part, go, notify, onClasses }) {
+export default function Students({ classes, students, keep, remove, homework, id, part, go, notify, onClasses, sync }) {
   const [asked, ask] = useState(null), input = useRef(null), student = students.find((one) => one.id === id);
   if (id === "new" || (student && part === "edit")) {
     const start = student || { id: crypto.randomUUID(), classId: classes.some((one) => one.id === part) ? part : classes[0]?.id || "", name: "", since: Date.now(), per: "", fee: 0, currency: students[0]?.currency || "GBP", from: "", lessons: [], work: [], dues: [], payments: [] };
@@ -202,7 +215,7 @@ export default function Students({ classes, students, keep, remove, homework, id
     const copy = file && file.size <= largestFile ? readCopy(await file.text().catch(() => "")) : null;
     event.target.value = "";
     if (!copy?.students.length) { notify("This is not a copy of students from IlmMaktab."); return; }
-    ask({ why: `This brings back ${copy.students.length === 1 ? "1 student" : copy.students.length + " students"} and their classes. A student who is on this phone too becomes as they were in the copy.`, done: async () => { if (await keep(...copy.students)) { onClasses(copy.classes); notify("The copy is back on this phone."); } } });
+    ask({ why: `This brings back ${copy.students.length === 1 ? "1 student" : copy.students.length + " students"} and their classes. For a student who is on this phone too, the newest of both stays.`, done: async () => { if (await keep(...copy.students.map((one) => (students.some(({ id }) => id === one.id) ? one : { ...one, t: 0 })))) { onClasses(copy.classes); notify("The copy is back on this phone."); } } });
   }
   return (
     <>
@@ -219,7 +232,9 @@ export default function Students({ classes, students, keep, remove, homework, id
         <button onClick={() => input.current.click()}><FileUp size={19} /> Bring back a copy</button>
       </div>
       <input ref={input} type="file" hidden aria-label="Copy of students" onChange={open} />
-      <p className="note">Students stay on this phone only. If the phone is lost, they are lost too, so save a copy now and then.</p>
+      <SyncChoice sync={sync} />
+      <UsageChoice />
+      {!sync.state && <p className="note">Students stay on this phone only. If the phone is lost, they are lost too, so sign in with Google or save a copy now and then.</p>}
       {asked && <GrownUp why={asked.why} onClose={() => ask(null)} onPass={() => { ask(null); asked.done(); }} />}
     </>
   );

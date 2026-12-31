@@ -1,10 +1,11 @@
 import React from "react";
 import TouchChoice from "./shelf/TouchChoice.jsx";
-export default function About() {
+import { SyncChoice } from "./Sync.jsx";
+export default function About({ sync }) {
   return (
     <article>
       <h1>About IlmMaktab</h1>
-      <p>Part of the IlmShelf family. This is an early version, 0.5.0.</p>
+      <p>Part of the IlmShelf family. This is an early version, 0.6.0.</p>
       <h3>What has been checked</h3>
       <ul>
         <li>All 571 ayahs in the app match QuranEnc exactly. Their letters and vowels also match Tanzil.</li>
@@ -26,8 +27,9 @@ export default function About() {
         <li>Fonts: Amiri, Figtree, Literata and Noto Nastaliq Urdu, under the SIL Open Font License.</li>
       </ul>
       <TouchChoice />
+      <SyncChoice sync={sync} />
       <h3>Privacy</h3>
-      <p>There are no accounts, ads or tracking, and IlmMaktab has no server. Progress, classes, homework and passcodes stay on this phone. So do a teacher's students, with their attendance, marks, notes and payments, until the teacher deletes them or saves a copy somewhere else. A recording made while memorising is kept only while its page is open. Homework recordings and writing stay on the phone until you delete the homework. They leave it only when a grown-up sends them, and then a copy is in the app you sent them with and on the teacher's phone. A link to a class recording opens on Zoom, Google Drive or YouTube. Those sites and Google Meet have their own rules and ages, so a parent should set them up.</p>
+      <p>There are no ads, and IlmMaktab has no server. Signing in with Google is your choice. If you do, your classes and passcodes, homework, students, payments and lesson progress are kept in a private folder in your own Google Drive, under Google's terms. IlmMaktab's makers cannot open it, and recordings and writing are not in it. Google Analytics is off unless a teacher says yes under My students, and children's pages are never counted. Progress, classes, homework and passcodes stay on this phone. So do a teacher's students, with their attendance, marks, notes and payments, until the teacher deletes them, saves a copy or signs in with Google. A recording made while memorising is kept only while its page is open. Homework recordings and writing stay on the phone until you delete the homework. They leave it only when a grown-up sends them, and then a copy is in the app you sent them with and on the teacher's phone. A link to a class recording opens on Zoom, Google Drive or YouTube. Those sites and Google Meet have their own rules and ages, so a parent should set them up.</p>
     </article>
   );
 }

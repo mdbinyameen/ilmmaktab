@@ -1,13 +1,13 @@
 # IlmMaktab
 
-Qaida, Tajweed, Arabic and memorising for children, with class reminders, tap to join for Zoom or Google Meet, homework, recordings by the teacher, and a teacher's own records of students. Version 0.5.0, a test version.
+Qaida, Tajweed, Arabic and memorising for children, with class reminders, tap to join for Zoom or Google Meet, homework, recordings by the teacher, and a teacher's own records of students. Version 0.6.0, a test version.
 
 - `npm install`, then `npm test` and `npx vite build && npm run smoke`.
 - `tools/build-data.mjs` packs the Quran text and lessons from IlmShelf. `tools/check-sources.py` compares every ayah with QuranEnc and Tanzil.
 
 ## Homework and recordings
 
-There is no server. Homework and feedback travel as messages, and a student's work or a teacher's reading as an `.ilmmaktab` file that people send each other.
+IlmMaktab has no server of its own. Homework and feedback travel as messages, and a student's work or a teacher's reading as an `.ilmmaktab` file that people send each other.
 
 - `src/homework.js` checks everything that arrives and keeps recordings in IndexedDB. `src/Homework.jsx` holds the screens, `src/WritingPad.jsx` the paper, and `src/Voice.jsx` the teacher's reading of a step or surah.
 - `src/plans.js` holds the ready-made courses, one homework a week for each lesson. If you add or move a lesson, add its week in the same place. The tests check that each rule is in the ayahs of its homework.
@@ -18,14 +18,22 @@ There is no server. Homework and feedback travel as messages, and a student's wo
 
 A teacher adds students to a class. `src/roster.js` works out attendance, reading, homework results and what is owed, and `src/Students.jsx` holds the screens. A student uses the schedule of the class, so a one-to-one lesson is a class with one student.
 
-- Records are kept in IndexedDB on the teacher's phone. "Save a copy" is the only backup.
+- Records are kept in IndexedDB on the teacher's phone. "Save a copy" makes a file, and Google sync is optional.
 - Amounts are whole numbers in hundredths. Each month and lesson keeps the fee of its time, so a new fee never changes the past.
 - The app does not move money. Do not send these amounts to a server without tax advice: in the UK, a platform that knows what sellers are paid may have to report it to HMRC.
+
+## Google sync and statistics
+
+- Sync is optional. `GoogleDrive.java` gets a token for the `drive.appdata` scope only, `src/drive.js` talks to Google, `src/merge.js` joins the copies, and `src/Sync.jsx` runs it. Each phone writes only its own file in the hidden folder and reads all of them.
+- Every record carries the time it last changed. The newest wins, and a deletion is remembered. Recordings, writing and unfinished homework are not synced.
+- If the saved form changes, raise `VERSION` in `src/merge.js`. Older apps then stop instead of losing what they do not know.
+- Sign-in needs an Android OAuth client in Google Cloud for `app.ilmmaktab` with the SHA-1 of the key that signed the app, and the Drive API switched on. Test downloads, the Play upload key and Play's own signing key have different SHA-1 values.
+- Google Analytics needs `android/app/google-services.json`, which Git ignores. Without it the question is not shown. It counts four teacher pages, only after a yes, and never children's pages.
 
 ## Not checked yet
 
 - No Tajweed teacher has reviewed the lessons or the ready-made courses.
-- The app has not been tried on a real phone.
+- The app has not been tried on a real phone. Google sync was tested only with a pretend Google Drive.
 - The app has no recordings of its own. A changed class needs a new invite.
 - Sending `.ilmmaktab` files through WhatsApp or other apps has not been tried.
 
